@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "properties": {
+    "q": {
+      "type": "string"
+    },
+    "m": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "l": {
+      "type": "string"
+    },
+    "e": {
+      "type": "string"
+    },
+    "t": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "r": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "q",
+    "m",
+    "l",
+    "e",
+    "t",
+    "r"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,802 @@
+[
+  {
+    "paper_id": "1603.06560",
+    "version": "4",
+    "title": "Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization",
+    "subject": "Machine Learning (cs.LG)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "c9e345a827449fd6ac733d5d043b6bae694229b59f8068df46b712a03beacae7"
+  },
+  {
+    "paper_id": "2611.00326",
+    "version": "1",
+    "title": "Robust Estimation of Prior Parameters in Normal-Normal Empirical Bayes",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "bb57aa83c7ce75ae7f13457171992223a234d98fefa4c9b86fe837be10afcc0d"
+  },
+  {
+    "paper_id": "2611.00150",
+    "version": "1",
+    "title": "Contrastive Astromer: Two-Stage Contrastive Representation Learning for Astronomical Light Curve Classification",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "7065ba7da7e789007106c718d897316f59146c1cd05f513e14064ee8596f24aa"
+  },
+  {
+    "paper_id": "2611.00348",
+    "version": "1",
+    "title": "Robustness of Median-based Splitting Rules for Causal Trees",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "e8cbe3b353ca88634e05bc38817772aa0697dcca5ce580d8e1d59951d0853024"
+  },
+  {
+    "paper_id": "2611.00011",
+    "version": "1",
+    "title": "ARTA: Graph Combinatorial Optimization for Robust Interbeat Interval Estimation from Wearable Electrocardiogram Signals",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "1805b7c5978bc19b4b573a08cbfc989b1b5a62d448b4107593a950f1785130aa"
+  },
+  {
+    "paper_id": "2611.00094",
+    "version": "1",
+    "title": "Combinatorial Algorithms for Partial Inverse Min-Max Spanning Tree Problem under the Weighted Sum Hamming Distance",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "49268d0c891e87be405cc9f06655e1205a6949716e00c0af2687686349f76ff9"
+  },
+  {
+    "paper_id": "2611.00361",
+    "version": "1",
+    "title": "Statistical Sheaf Modeling Methods for Measuring Qualia Structures",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "55fc7078cd3e884acab000eec8a9f02de83a6f3a10f98a99d8d1b2eec1a33c4e"
+  },
+  {
+    "paper_id": "2611.00160",
+    "version": "1",
+    "title": "Wide-field search for submicrosecond optical and gamma transients as manifestation of primordial black holes evaporation with the TAIGA-HiSCORE Cherenkov array",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "bb7abed41a8232a95c4d95d18228475a0637c23008a273adcfb5063336682a2e"
+  },
+  {
+    "paper_id": "2611.00677",
+    "version": "1",
+    "title": "When Does $N$ Buy Precision? Heterogeneous Responses to Aggregate Shocks in Micro Panels",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "98529365484db415a4c2d7e8a0327f7b0e9e7e23af4c566425e034ac3a6ea311"
+  },
+  {
+    "paper_id": "2611.00332",
+    "version": "1",
+    "title": "Dataset and Experimental Testbed for Deep Learning-Based Bluetooth Device Fingerprinting",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "a6c3ddb4af804e435f00a84e552dd7102217ee861c0a172f7e1cbbf855c7f3d2"
+  },
+  {
+    "paper_id": "2611.00146",
+    "version": "1",
+    "title": "FastHeapDict: Permanent Slot Indexing for Efficient Decrease-Key Operations in Indexed Priority Queues",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "7a5b5dd0aa6a1d4fdd5fee7bb1ae443d6f52e2dcc278bedf2dffa7266c18e0a9"
+  },
+  {
+    "paper_id": "2611.00417",
+    "version": "2",
+    "title": "Vector incremental treatment effects",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "c3099fa450b5d86a277d6acf43d0aa69ddb246e274d135747d023de9d1562bbf"
+  },
+  {
+    "paper_id": "2611.00225",
+    "version": "1",
+    "title": "Shear Mapping in Python (SMPy): Modular, Extensible, and Accessible Dark Matter Mapping",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "3025139f3eb54ef035187913ce92df97bb461b14b2670819f30b7cbf5a736f45"
+  },
+  {
+    "paper_id": "2611.01799",
+    "version": "1",
+    "title": "Learning AI Agents, Market Makers, and Stress in Automated Markets",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "675b41933cea5c154e9ab407b5e52ec1c8e9eb1e77803a662b06cfcb48e366d7"
+  },
+  {
+    "paper_id": "2611.00426",
+    "version": "2",
+    "title": "Wideband Channel Measurements in the Lower FR3 Band (6-12 GHz) for Industrial Environments",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "2bd151da0877e5056f2d27097a26682f0ee3064c68d5ef7aa5a75dd57c709a2b"
+  },
+  {
+    "paper_id": "2611.00388",
+    "version": "1",
+    "title": "Online carpooling against an oblivious adversary",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "909a4033ef822961a1646e73b202195d2649ff34aca413e2ef8747f699c8ceb1"
+  },
+  {
+    "paper_id": "1807.01774",
+    "version": "1",
+    "title": "BOHB: Robust and Efficient Hyperparameter Optimization at Scale",
+    "subject": "Machine Learning (cs.LG)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "23355a8d36f98ffa5351b13630c72703d37d82f760694ae6379f12634d97359d"
+  },
+  {
+    "paper_id": "2611.00467",
+    "version": "1",
+    "title": "Penalized Likelihood Inference in Highly Multivariate Sparse Spectral Graphical Gaussian Processes",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "4ff9a1653ca3bffd24d34eead4ffa5a81da7c9ae60974c614ae9c005c2b80496"
+  },
+  {
+    "paper_id": "2611.01308",
+    "version": "1",
+    "title": "Detection and excision of radio-frequency interference in radio arrays",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "da847529f4cc7bc7ab7e462667fc5ca9029e0138b814b81819d7f0820457251c"
+  },
+  {
+    "paper_id": "2611.01806",
+    "version": "1",
+    "title": "Testing Exogeneity in Nonparametric Instrumental Variable Models",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "bd947f73227d7d06c1fccbfc3c88714b91ed2eda4b5356283c99c364fd901c1c"
+  },
+  {
+    "paper_id": "2611.00439",
+    "version": "1",
+    "title": "Sense Less, Miss Less: Evidence-Driven Sensing Schedules for ISAC",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "4f292f14ba68021002bd84dc047a9f16d876f47e4b96134bf77a45828b6852d0"
+  },
+  {
+    "paper_id": "2611.00480",
+    "version": "1",
+    "title": "Power-Optimal Risk Control via Standardized Margin Calibration",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "640997092c332deff6b687d26a575603c034734b6bae23170c24b6fe8646330b"
+  },
+  {
+    "paper_id": "2611.01657",
+    "version": "1",
+    "title": "FiDeR: Denoising Astronomical Images at the Observational Resolution",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "2e61d35231da863b25c3cb424757ca76c9540afbdbc5a1577545d11e658bd037"
+  },
+  {
+    "paper_id": "2611.01854",
+    "version": "1",
+    "title": "Exploiting Locally Exogeneous Variation in Spatial Data: Linear Regression with Many Small Units",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "3f44b659db1be6a3fd34173efe16588e27cced7b656db8a02df40f8c48b5f1e6"
+  },
+  {
+    "paper_id": "2611.00472",
+    "version": "2",
+    "title": "FESTiVE: Self-calibrated Spatial-temporal Gradient Characterization for Non-cartesian Imaging on High Performance Systems",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "574f966b77621eb08b084307c7316a913bcfc807dd9a6607571f452b0de26d7c"
+  },
+  {
+    "paper_id": "2611.00411",
+    "version": "1",
+    "title": "Max Weight Independent Set in graphs with no long claws nor large induced bicliques",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "2f0a43ad8504aa60aa20a3a18e26aa9c20fbef8c57c3ed260782d9559c703a45"
+  },
+  {
+    "paper_id": "2611.00488",
+    "version": "1",
+    "title": "Time-Specific Multinomial Logistic Regression for Competing Risks",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "ef9d75347e0afd908f4582de8d64feb41b5a7a1a01b3fbc0d8c0f0ef3fe8a222"
+  },
+  {
+    "paper_id": "2611.01670",
+    "version": "1",
+    "title": "Aperture Photometric Accuracy of Point-spread-function-deconvolved Astronomical Images",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "63a5465706c4a5f782bdbda95d4b33b358d84617b90e2e6abf67c1d42c3b9516"
+  },
+  {
+    "paper_id": "2611.02029",
+    "version": "1",
+    "title": "Does Calibration Pick the Right Model? Likelihood Evidence from Income Risk",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "a8a58783950410563f018d3430e37dc6ce74bd3c225fd6d1bb7eb4ae09b60b7a"
+  },
+  {
+    "paper_id": "1206.2944",
+    "version": "2",
+    "title": "Practical Bayesian Optimization of Machine Learning Algorithms",
+    "subject": "Machine Learning (stat.ML)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "94f3a62c05aed6ba2e2917d25f7ab4b28be1f6e2276bb085f29cab369b4003e0"
+  },
+  {
+    "paper_id": "2611.00560",
+    "version": "1",
+    "title": "RayAR: Autoregressive Dominant Path Generation for Low-Overhead MIMO Beam Alignment",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "1e90a1c45de8ca624b9c582bb6198d6244a4aa53ace2799e3e576680d5cf6abc"
+  },
+  {
+    "paper_id": "2611.00538",
+    "version": "1",
+    "title": "Robust Inference for Spiked Eigenspace under Elliptical Distributions",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "38fd9cc6238f5b52c5f5fa65927e10ea087677e1b0c8ce1c3a5f87803b04c3d2"
+  },
+  {
+    "paper_id": "2611.01673",
+    "version": "1",
+    "title": "From Rock Tumbling to Telescope Mirror Grinding: How Optical Perfection Emerges from Random Motion",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "f302431cd666248730fdd238d20cfa67ad3088b2c33f324cad406b8cd9c9d507"
+  },
+  {
+    "paper_id": "2611.02061",
+    "version": "1",
+    "title": "Looking Forward to Constructing Better Causal Comparisons",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "f5802169b202769e92d198139989f04bfcbc1f03de63179bb34b9e369f5255b3"
+  },
+  {
+    "paper_id": "2611.00648",
+    "version": "1",
+    "title": "Synergy-Aware Symbol Allocation for Distributed Semantic Communication",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "d42fa39998c649621b99847475175be3af60d13b7f012404ec787f724d48e111"
+  },
+  {
+    "paper_id": "2611.00461",
+    "version": "1",
+    "title": "$k$-Center under Weak and Strong Distance Oracles with an Application to Minimum Sum of Radii Clustering",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "c10c36fb4b23d523f0ae5771111a11183b629bc4b28a7e3c0c184fed42b55084"
+  },
+  {
+    "paper_id": "2611.00549",
+    "version": "1",
+    "title": "Characterizing Estimator-Regime Transitions in Adaptive Enrichment Trials",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "48296c5071801810540c7e5a2a31ce64f0dae0e7a06f1add63987846e2ae60c8"
+  },
+  {
+    "paper_id": "2611.01820",
+    "version": "1",
+    "title": "Deconvolved IXPE Polarization Maps of the Crab Nebula in a Maximum-a-Posteriori Framework",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "fec5091b72501aa072d96f285340168739e7e8100bfa8cacf2eb5547ceb3b0c9"
+  },
+  {
+    "paper_id": "2611.02443",
+    "version": "1",
+    "title": "Selective Randomization Inference for Interference",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "63d5732689ad6b1a473cc6a38740d13a6262a21e38862b17d693ee7e0ac4251a"
+  },
+  {
+    "paper_id": "2611.00696",
+    "version": "1",
+    "title": "Robust 3DMA GNSS Positioning in Urban Areas Using Conservative Candidate Set Determination Based on GNSS Shadow and Reflection",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "f60906b5d7a08bc99e9cde70ff07ab66ee54e93a960be3b72404dc25684f79a9"
+  },
+  {
+    "paper_id": "2611.00604",
+    "version": "1",
+    "title": "Facility Location with Customer Incompatibilities",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "bb943f5275e6a4078f7ad7b9d3bf21e8d8e80fcb0194c9e21810032941245b05"
+  },
+  {
+    "paper_id": "2611.00553",
+    "version": "2",
+    "title": "Efficient Causal Survival Inference under Limited Surrogate Monitoring",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "263bfd1185a7f5e6a8ff44703ebda210e844eb2f87817e52b5be8afed9ca1943"
+  },
+  {
+    "paper_id": "2203.09227",
+    "version": "3",
+    "title": "Non-Elitist Selection Can Improve the Performance of Irace",
+    "subject": "Neural and Evolutionary Computing (cs.NE)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "adc4b45f5e3888f37a3c7ae7de7b3fff802b3e9a8fefff7aac4546e3a993757c"
+  },
+  {
+    "paper_id": "2611.01988",
+    "version": "1",
+    "title": "The Agentic Observer Hackathon: Autonomous Decision-making in Simulated Astronomical Surveys",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "4c237297bee2861f64416c26252a077fef8a7ccf2ae110fb43fe56630d91cfb5"
+  },
+  {
+    "paper_id": "2611.02716",
+    "version": "1",
+    "title": "Conditional expectile-based value-at-risk: Semiparametric estimation and inference",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "b5ec4a85a5f4d68a8e4c0d65760c730f49a107c31f6bb11d5eb3c6931767861c"
+  },
+  {
+    "paper_id": "2611.00770",
+    "version": "1",
+    "title": "Embodied AI for Radio Mapping: From Solo to Swarm",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "b1ab658d1ee57d03a575e9d4d151af398740b06097711728ab0b645859a72086"
+  },
+  {
+    "paper_id": "2611.00565",
+    "version": "1",
+    "title": "Movement based social interactions with label uncertainty",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "d06472bc7b50861cb8d4b8e73f547b9ee6cf827cb1496ff2b9b3c7a5207a900a"
+  },
+  {
+    "paper_id": "2611.02313",
+    "version": "1",
+    "title": "The Transient Array Radio Telescope: An open-source all-sky imaging radio interferometer",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "805016600a6586178fae724cc7382cdee793422703836619218d248c7aceca8e"
+  },
+  {
+    "paper_id": "2611.03075",
+    "version": "2",
+    "title": "Sharp Fréchet--Hoeffding Bounds under Selectively Incomplete Observation",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "e11364aa233a58e982dd8caf0fe0ae4e42a990cc34c90bd10ceed7efeac5165f"
+  },
+  {
+    "paper_id": "2611.00801",
+    "version": "1",
+    "title": "Joint Transmit Power and Reflection Coefficient Optimization for Underlay Cognitive Radio Ambient Backscatter Communication",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "9ea7fd7589decaff3d20b62dbdbe296c003089bdde151029c9011b5b69cc493f"
+  },
+  {
+    "paper_id": "2611.00682",
+    "version": "2",
+    "title": "Testing MAX-CUT in the Adjacency Matrix Model: Tight Non-Adaptive Bounds and a Cubic Adaptive Lower Bound",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "67ab1c1df88290705d148bf05ec8282d98a26a3aafaa9ce3c6baf8204c07d39b"
+  },
+  {
+    "paper_id": "2611.00607",
+    "version": "1",
+    "title": "Sharp Design-based Inference for Quantiles of Individual Treatment Effects",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "8988b4b8c37b843d8708a6e3f63638e1771049b3c83cd8b1c9f6febcd73113e1"
+  },
+  {
+    "paper_id": "2611.02860",
+    "version": "1",
+    "title": "Characterisation Methodology for Persistence and Anti-persistence in IR Detectors for the Euclid and SVOM Space Missions",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "fdc0937f236d2e56762cb56a09192bb4906b77300a7c13bb5639792082dcbfad"
+  },
+  {
+    "paper_id": "2611.03079",
+    "version": "1",
+    "title": "When Covariates Mask Pre-Trends",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "57eda1d3f95a64337e588867d0adb567ea4a9b88a31be5ebe55e1efa41241592"
+  },
+  {
+    "paper_id": "2611.00847",
+    "version": "1",
+    "title": "Service-Area Robust NOMA for Pinching Antennas Systems",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "626edcff081bdfdd666f9903826ac9cc8d64f2ad15f4036e215a96b68d810168"
+  },
+  {
+    "paper_id": "2611.00811",
+    "version": "2",
+    "title": "$\\ell_{\\infty}$ norm SVP in $\\widetilde{O}(3^n)$",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "87a8c7fc4b46cc2589b612f378bdd6153874727ba00687c9d1cab56f73adc9a0"
+  },
+  {
+    "paper_id": "2611.00695",
+    "version": "1",
+    "title": "Nonnegativity Shapes Predictive Uncertainty: Complementary Model Fits and Quantile Construction",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "48d98ae8bf7eb2441b14a8186a38aaf60416e1283c133139ecc6b143154eae89"
+  },
+  {
+    "paper_id": "2611.03250",
+    "version": "1",
+    "title": "Anomaly-ranked confirmation slows new-class learning",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "c816b449ec756789558c8134cc973619e8c54f7dce735db4624e4ff536c1bb23"
+  },
+  {
+    "paper_id": "2611.03345",
+    "version": "2",
+    "title": "Sharp Identification for Regressions with Interval-Observed and Missing Covariates",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "a98897f639efcfc624ac9cfb69876e690045702cb5fa575abc7a587c9267170b"
+  },
+  {
+    "paper_id": "2611.00862",
+    "version": "1",
+    "title": "Low-PAPR Rank-2 DFT-s-OFDM Waveform for 6G Uplink",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "9a753745ba035bb45ee002a8b323c94bd453cda89dd9a580469c3a7a41ba37ae"
+  },
+  {
+    "paper_id": "2611.00994",
+    "version": "1",
+    "title": "Subexponential-Time Exact-One Hitting Set",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "6d4744bda68bdab54763f8cf7ab47610235564aac4d0c4f9e4fa799c5104c536"
+  },
+  {
+    "paper_id": "2611.00705",
+    "version": "1",
+    "title": "Estimating Average Treatment Effects with Projected Instrumental Variables",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "9927ada0093c0c4bea171c02d02edebef7a9dab584f4f37f3ecf361cddfe3be4"
+  },
+  {
+    "paper_id": "2611.03753",
+    "version": "1",
+    "title": "GPUPhot: Kernel-Based Algorithms for Point-Source Detection and Photometry with a Spatially Variable PSF",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "7612e52a1fc846237585629284ca4804afefa5354b1140a904534f175a975432"
+  },
+  {
+    "paper_id": "2611.03550",
+    "version": "1",
+    "title": "Unconfoundedness as an Information Constraint",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "edffb151b043dfd0987a2cad429aaf2cf5676b5533026c2ed22497addf5f8f19"
+  },
+  {
+    "paper_id": "2611.00867",
+    "version": "1",
+    "title": "Harnessing Inter-Waveguide Evanescent Coupling in Pinching-Antenna Systems",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "4c25ac2c2dfde567690c6fbdbba4b9dda15cb0669e980ee4b3f25a654098af1e"
+  },
+  {
+    "paper_id": "2611.01062",
+    "version": "1",
+    "title": "A smaller kernel for Ptolemaic Vertex Deletion",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "841b8cc07372b8846b4001e8670118ba580d30c3aa6d24f07490b5dad8682f06"
+  },
+  {
+    "paper_id": "2611.00760",
+    "version": "1",
+    "title": "Causal Record Linkage",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "738ea228d586c147b4982281d464bb0244d9e7afb2c3fc8e1e96175e3d3c7a94"
+  },
+  {
+    "paper_id": "2611.04045",
+    "version": "1",
+    "title": "Latin hypercube sampling to reduce the variance in Monte Carlo integration: a practical guide and an application to gravitational-wave astronomy",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "6731ae9407a16a52d2badf7e553f47f6a4e31c0881ac09bb0dd3de61539c84ec"
+  },
+  {
+    "paper_id": "2611.05227",
+    "version": "2",
+    "title": "Regret Equals Integrated Covariance: Exact Identities for the Value of Information in Stochastic Optimization",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "e133f02d167411749d7d76d092e1b18caf8d422eb17f077960e25d39c14d638b"
+  },
+  {
+    "paper_id": "2611.00869",
+    "version": "1",
+    "title": "Multi-Antenna Channel Prediction in 5G and Beyond using Data driven approach",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "1ded10c68e3684e7d130f3c860077eac708fa03c9d9227f609e08f9ae8d38667"
+  },
+  {
+    "paper_id": "2611.01106",
+    "version": "1",
+    "title": "The Value of Steiner Hubs in Two-Hop Distance Labeling",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "cc0c7002a95b6eff7dfb537b68d8a276ded0d8171b8fd7370099c8c7a6843937"
+  },
+  {
+    "paper_id": "2611.00865",
+    "version": "1",
+    "title": "Finite-Sample Calibration and Power Benchmarks in Two-Sample Random-Integration Tests",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "63034d94d8d21960b02bb12275c0d9245b081c9a6f6656016a96b45be47a3905"
+  },
+  {
+    "paper_id": "2611.04139",
+    "version": "1",
+    "title": "COSMIO: A Benchmark for Cross-Survey Modality Imputation",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "faa8525cab1c45e6c0f2238c48c458f0b9c35565d7a3c16e1fd7ad52862329a2"
+  },
+  {
+    "paper_id": "2611.05456",
+    "version": "1",
+    "title": "Aggregating treatment effects across multiple outcomes",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "fe104136aa002c3404298c7bdc029cd049e9e05c7613199c217b7e7471f721d3"
+  },
+  {
+    "paper_id": "2611.00910",
+    "version": "2",
+    "title": "Denoising Multiuser Interference Enabled Iterative AI Receiver",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "89f61f51c4f1decbc2c837ff494542d4c6c65f58c15de2ba0d280932bb2b6205"
+  },
+  {
+    "paper_id": "2611.01157",
+    "version": "1",
+    "title": "The Movement Complexity of Sorting",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "c80ef04c9c64dba2aee8319b4e168b6b3d988c0a4c21ef5819dee9527bb2a449"
+  },
+  {
+    "paper_id": "2611.00888",
+    "version": "1",
+    "title": "Differential Privacy for Generalized Entropy Indices of Income Inequality",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "9a74f77781294733ef67e4d1c8a9adc2b7ccdc9975638ecd76bf7a2da5840781"
+  },
+  {
+    "paper_id": "2611.04445",
+    "version": "1",
+    "title": "Photometric calibration of the 4m ILMT data",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "c17e8aaffd6641a7a51d410e6df780b8bb9f00cef91186bc4f8488e652b96705"
+  },
+  {
+    "paper_id": "2611.05584",
+    "version": "1",
+    "title": "Sensitivity Analysis in Population Shares",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "753814a8939fbdcaa1a78bdeffb0dd8becb26cc81a788020b33ac84465980450"
+  },
+  {
+    "paper_id": "2611.01114",
+    "version": "1",
+    "title": "Channel Estimation for Stacked Intelligent Metasurfaces with Mutual Coupling",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "f364b8177ec8c62c53a9e3efa96f3f11cc62420edf3bcc22ff339526e35e53c0"
+  },
+  {
+    "paper_id": "2611.01177",
+    "version": "1",
+    "title": "Fluid Limits and Upper Bounds for Randomized Greedy Matching",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "72e617b3b783ac69f51e3d03255db86eeca879bf884fee0838a7eec9617ca7cc"
+  },
+  {
+    "paper_id": "2611.00929",
+    "version": "1",
+    "title": "Deformed Q-learning for High-Dimensional Dynamic Treatment Regimes",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "e65ceaab6b000cd43dacc84339b3948fb4943d660839f3154d68df2a382c4fca"
+  },
+  {
+    "paper_id": "2611.04610",
+    "version": "1",
+    "title": "Efficient Identification and Analysis of Space debris Trails in Time-Domain Astronomy",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "4fa697a710674be985d645fd2b523825ba1ffcd485c73514515f4713ffaf2513"
+  },
+  {
+    "paper_id": "2611.05608",
+    "version": "3",
+    "title": "Debiased Conditional Independence Tests for Causal Effects",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "d4531ca9c52186414450defe2d556269989d8d3949213897a1aa33e9b5f7bbc7"
+  },
+  {
+    "paper_id": "2611.01122",
+    "version": "1",
+    "title": "3D Gaussian Splatting: A New Paradigm for Wireless Environment Representation",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "b8fcf609f020c04e5001b80cb48e58785b609a981f215ebedb7aeeb064179016"
+  },
+  {
+    "paper_id": "2611.01297",
+    "version": "1",
+    "title": "Reading between the levels: new tools for the Thorup-Zwick hierarchy and their applications",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "dac01c186ca38378a1ce3b33d7cd32abf04c6d204662ed866cfe48857b4ba03a"
+  },
+  {
+    "paper_id": "2611.00938",
+    "version": "1",
+    "title": "A Bayesian Magnitude-Composition Model for Tree-Size Distributions and Stand-Tables",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "8f0bac7bfbc9a30ebb700429e4ac819f4b15f39c99ebf4c88ac8775c9d864342"
+  },
+  {
+    "paper_id": "2611.04727",
+    "version": "1",
+    "title": "Limits to research in astrophysics",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "3ab5c3f64fbab810eaadf0a35bba06bbf898df6098c0d8c0339de8e85be628ab"
+  },
+  {
+    "paper_id": "2611.05644",
+    "version": "1",
+    "title": "On the Theory of Multidimensional Stationary Random Processes (1941): Translation and Commentary",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "f4f747782fa27c510566fbb6eb82b9ed69c7fc19090f3f1d2f3627ceb0f1e4b4"
+  },
+  {
+    "paper_id": "2611.01164",
+    "version": "1",
+    "title": "Fundamental Limits and Joint Design for Monostatic Joint Communications and Sensing in LEO Satellites",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "e6e7e08daa00e173f032f960e1d4c1a4b58cbd3abe03913d1b1b6d7d236f02dc"
+  },
+  {
+    "paper_id": "2611.01368",
+    "version": "1",
+    "title": "An $\\mathsf{FPRAS}$ for Mixed Volumes",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "4ea4d3332da33497d2095d4f7147abd54bb37238bd389238211f60ce0dd43c42"
+  },
+  {
+    "paper_id": "2611.00965",
+    "version": "1",
+    "title": "High-Frequency Estimation of the Leverage Effect under Rough Volatility with Microstructure Noise",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "85651552695311e23718ea00f8294a3cd3efe0a80277f73739f61b5bed63e79a"
+  },
+  {
+    "paper_id": "2611.05086",
+    "version": "2",
+    "title": "von Neumann Stability Analysis of Braginskii MHD: Thermal Conduction, Viscosity, Magnetic Diffusion, and Thermoelectric Effects; and an Implementation in Athena++",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "4724fd560811c2b17d3993df266573ed291a4304cc901689ec65684d35a38b46"
+  },
+  {
+    "paper_id": "2611.05778",
+    "version": "1",
+    "title": "Neural Score-Driven Volatility and Risk Forecasting",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "96a8dbdbf181b15d7ac252f94f014d04963e32b8e3d85390042e242e7298a15f"
+  },
+  {
+    "paper_id": "2611.01169",
+    "version": "1",
+    "title": "SINR-Aware Adaptive Offloading and Resource Allocation in Shared-Spectrum Integrated Terrestrial and Non-Terrestrial Networks",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "eb60001e43fe3167b03c3c6e6b862245dc6b4925a279cb5a51c784590dbc8442"
+  },
+  {
+    "paper_id": "2611.01369",
+    "version": "1",
+    "title": "Sharper Bounds for Graphical Two-Choice Allocation",
+    "subject": "Data Structures and Algorithms (cs.DS)",
+    "sampling_group": "cs.DS",
+    "abstract_sha256": "c44e934ae7576c54999108e8f2ff5982f3d0c239beffa2cc5ad7ed4ba2939d31"
+  },
+  {
+    "paper_id": "2611.01017",
+    "version": "1",
+    "title": "Second-Order Least Squares Method for Statistical Inference in Linear Models with Asymmetric Errors",
+    "subject": "Methodology (stat.ME)",
+    "sampling_group": "stat.ME",
+    "abstract_sha256": "4a679b560ee92836c950045dead772b21150019fab91b666f6dfeeba218e6d26"
+  },
+  {
+    "paper_id": "2611.05123",
+    "version": "1",
+    "title": "First application of the optimised next neighbour cleaning to data from imaging atmospheric Cherenkov telescopes",
+    "subject": "Instrumentation and Methods for Astrophysics (astro-ph.IM)",
+    "sampling_group": "astro-ph.IM",
+    "abstract_sha256": "f79c43ae0bc5aa60b43ae5ac6cde1c4917a98aa224a2f8866b2b5e7409c9eb49"
+  },
+  {
+    "paper_id": "2611.06266",
+    "version": "1",
+    "title": "Online Bayesian Inference for a Dirichlet Process Mixture of Binary Logit Models",
+    "subject": "Econometrics (econ.EM)",
+    "sampling_group": "econ.EM",
+    "abstract_sha256": "c1835332921bcec10a6ed8470a44c9f34d0ba67f6c04f0b6825b2b0127591d5f"
+  },
+  {
+    "paper_id": "2611.01254",
+    "version": "1",
+    "title": "Device Identification and Motion Classification of Passive Nonlinear RF Transponders Using Wi-Fi Channel State Information",
+    "subject": "Signal Processing (eess.SP)",
+    "sampling_group": "eess.SP",
+    "abstract_sha256": "ada37da278d3b607f57de8fb3290a44ed6108a4a869b6bc7e4f1970a341233dd"
+  }
+]

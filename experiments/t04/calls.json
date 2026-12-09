@@ -1,0 +1,359 @@
+[
+  {
+    "batch_size": 10,
+    "offset": 0,
+    "runner_seconds": 36.124,
+    "attempt": {
+      "call_id": 1,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 36.08,
+      "usage": {
+        "input_tokens": 13047,
+        "output_tokens": 1448,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 10,
+      "completed_count": 10,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 10,
+    "offset": 10,
+    "runner_seconds": 37.254,
+    "attempt": {
+      "call_id": 2,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 37.231,
+      "usage": {
+        "input_tokens": 13167,
+        "output_tokens": 1494,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 10,
+      "completed_count": 10,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 10,
+    "offset": 20,
+    "runner_seconds": 42.306,
+    "attempt": {
+      "call_id": 3,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 42.28,
+      "usage": {
+        "input_tokens": 12823,
+        "output_tokens": 1452,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 10,
+      "completed_count": 10,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 10,
+    "offset": 30,
+    "runner_seconds": 35.2,
+    "attempt": {
+      "call_id": 4,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 35.174,
+      "usage": {
+        "input_tokens": 13363,
+        "output_tokens": 1397,
+        "cached_input_tokens": 9216,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 10,
+      "completed_count": 10,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 10,
+    "offset": 40,
+    "runner_seconds": 34.561,
+    "attempt": {
+      "call_id": 5,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 34.537,
+      "usage": {
+        "input_tokens": 12566,
+        "output_tokens": 1369,
+        "cached_input_tokens": 9216,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 10,
+      "completed_count": 10,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 25,
+    "offset": 0,
+    "runner_seconds": 74.473,
+    "attempt": {
+      "call_id": 1,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 74.431,
+      "usage": {
+        "input_tokens": 17454,
+        "output_tokens": 3623,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 25,
+      "completed_count": 25,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 25,
+    "offset": 25,
+    "runner_seconds": 64.404,
+    "attempt": {
+      "call_id": 2,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 64.374,
+      "usage": {
+        "input_tokens": 17123,
+        "output_tokens": 3033,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 25,
+      "completed_count": 25,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 50,
+    "offset": 0,
+    "runner_seconds": 126.211,
+    "attempt": {
+      "call_id": 1,
+      "status": "complete",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 126.161,
+      "usage": {
+        "input_tokens": 24448,
+        "output_tokens": 6372,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "reasoning_output_tokens": 0
+      },
+      "reported_model": null,
+      "exit_code": 0,
+      "requested_count": 50,
+      "completed_count": 50,
+      "coverage": 1.0,
+      "pending_paper_ids": [],
+      "errors": [],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  },
+  {
+    "batch_size": 100,
+    "offset": 0,
+    "runner_seconds": 220.162,
+    "attempt": {
+      "call_id": 1,
+      "status": "failed",
+      "quota_status": "not_reported",
+      "elapsed_seconds": 220.112,
+      "usage": {
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null,
+        "cache_write_input_tokens": null,
+        "reasoning_output_tokens": null
+      },
+      "reported_model": null,
+      "exit_code": null,
+      "requested_count": 100,
+      "completed_count": 0,
+      "coverage": 0.0,
+      "pending_paper_ids": [
+        "1603.06560",
+        "2611.00326",
+        "2611.00150",
+        "2611.00348",
+        "2611.00011",
+        "2611.00094",
+        "2611.00361",
+        "2611.00160",
+        "2611.00677",
+        "2611.00332",
+        "2611.00146",
+        "2611.00417",
+        "2611.00225",
+        "2611.01799",
+        "2611.00426",
+        "2611.00388",
+        "1807.01774",
+        "2611.00467",
+        "2611.01308",
+        "2611.01806",
+        "2611.00439",
+        "2611.00480",
+        "2611.01657",
+        "2611.01854",
+        "2611.00472",
+        "2611.00411",
+        "2611.00488",
+        "2611.01670",
+        "2611.02029",
+        "1206.2944",
+        "2611.00560",
+        "2611.00538",
+        "2611.01673",
+        "2611.02061",
+        "2611.00648",
+        "2611.00461",
+        "2611.00549",
+        "2611.01820",
+        "2611.02443",
+        "2611.00696",
+        "2611.00604",
+        "2611.00553",
+        "2203.09227",
+        "2611.01988",
+        "2611.02716",
+        "2611.00770",
+        "2611.00565",
+        "2611.02313",
+        "2611.03075",
+        "2611.00801",
+        "2611.00682",
+        "2611.00607",
+        "2611.02860",
+        "2611.03079",
+        "2611.00847",
+        "2611.00811",
+        "2611.00695",
+        "2611.03250",
+        "2611.03345",
+        "2611.00862",
+        "2611.00994",
+        "2611.00705",
+        "2611.03753",
+        "2611.03550",
+        "2611.00867",
+        "2611.01062",
+        "2611.00760",
+        "2611.04045",
+        "2611.05227",
+        "2611.00869",
+        "2611.01106",
+        "2611.00865",
+        "2611.04139",
+        "2611.05456",
+        "2611.00910",
+        "2611.01157",
+        "2611.00888",
+        "2611.04445",
+        "2611.05584",
+        "2611.01114",
+        "2611.01177",
+        "2611.00929",
+        "2611.04610",
+        "2611.05608",
+        "2611.01122",
+        "2611.01297",
+        "2611.00938",
+        "2611.04727",
+        "2611.05644",
+        "2611.01164",
+        "2611.01368",
+        "2611.00965",
+        "2611.05086",
+        "2611.05778",
+        "2611.01169",
+        "2611.01369",
+        "2611.01017",
+        "2611.05123",
+        "2611.06266",
+        "2611.01254"
+      ],
+      "errors": [
+        {
+          "code": "timeout"
+        }
+      ],
+      "notices": [
+        "code_mode_host_disabled"
+      ]
+    }
+  }
+]
