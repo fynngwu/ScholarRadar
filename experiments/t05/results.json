@@ -1,0 +1,2780 @@
+{
+  "development_60": {
+    "candidates": 60,
+    "eligible": 10,
+    "daily_budget": 50,
+    "exploration_slots": 10,
+    "selected": 20,
+    "exploration": 10,
+    "seed": "2026-12-09",
+    "coverage": {
+      "papers_with_authors": 60,
+      "paper_author_rows": 279,
+      "author_rows_with_affiliation": 146,
+      "author_rows_with_openalex_id": 171,
+      "author_rows_with_history": 105,
+      "papers_with_affiliation": 48,
+      "papers_with_named_institution": 47,
+      "papers_with_ror": 47,
+      "papers_with_priority_institution": 7,
+      "papers_with_history": 47
+    },
+    "batches": [
+      {
+        "2203.09227": "relevance",
+        "2611.00348": "exploration",
+        "2611.00604": "relevance",
+        "2611.00538": "exploration",
+        "1603.06560": "relevance",
+        "2611.01308": "exploration",
+        "2611.00411": "relevance",
+        "2611.00696": "exploration",
+        "1807.01774": "relevance",
+        "2611.00682": "exploration",
+        "2611.00461": "relevance",
+        "2611.02443": "exploration",
+        "2611.00094": "relevance",
+        "2611.00417": "exploration",
+        "2611.00388": "relevance",
+        "2611.02860": "exploration",
+        "2611.00011": "relevance",
+        "2611.00439": "exploration",
+        "1206.2944": "relevance",
+        "2611.00811": "exploration"
+      }
+    ],
+    "ranked": [
+      "2203.09227",
+      "2611.00604",
+      "1603.06560",
+      "2611.00411",
+      "1807.01774",
+      "2611.00461",
+      "2611.00094",
+      "2611.00388",
+      "2611.00011",
+      "1206.2944",
+      "2611.01308",
+      "2611.01673",
+      "2611.00472",
+      "2611.00648",
+      "2611.00146",
+      "2611.00480",
+      "2611.01657",
+      "2611.00682",
+      "2611.00811",
+      "2611.00150",
+      "2611.02029",
+      "2611.02061",
+      "2611.02860",
+      "2611.01820",
+      "2611.00549",
+      "2611.01988",
+      "2611.00801",
+      "2611.00488",
+      "2611.02716",
+      "2611.00467",
+      "2611.00417",
+      "2611.00565",
+      "2611.00332",
+      "2611.00862",
+      "2611.02443",
+      "2611.00770",
+      "2611.03075",
+      "2611.03250",
+      "2611.00439",
+      "2611.00677",
+      "2611.00426",
+      "2611.00348",
+      "2611.00696",
+      "2611.01854",
+      "2611.03079",
+      "2611.00326",
+      "2611.01806",
+      "2611.00160",
+      "2611.00225",
+      "2611.00361",
+      "2611.00538",
+      "2611.00553",
+      "2611.00560",
+      "2611.00607",
+      "2611.00695",
+      "2611.00847",
+      "2611.01670",
+      "2611.01799",
+      "2611.02313",
+      "2611.03345"
+    ]
+  },
+  "holdout_40": {
+    "candidates": 40,
+    "eligible": 0,
+    "daily_budget": 50,
+    "exploration_slots": 8,
+    "selected": 8,
+    "exploration": 8,
+    "seed": "2026-12-09",
+    "coverage": {
+      "papers_with_authors": 40,
+      "paper_author_rows": 132,
+      "author_rows_with_affiliation": 98,
+      "author_rows_with_openalex_id": 126,
+      "author_rows_with_history": 82,
+      "papers_with_affiliation": 28,
+      "papers_with_named_institution": 26,
+      "papers_with_ror": 26,
+      "papers_with_priority_institution": 0,
+      "papers_with_history": 29
+    },
+    "batches": [
+      {
+        "2611.05644": "exploration",
+        "2611.00965": "exploration",
+        "2611.01164": "exploration",
+        "2611.03753": "exploration",
+        "2611.01106": "exploration",
+        "2611.05608": "exploration",
+        "2611.00760": "exploration",
+        "2611.01254": "exploration"
+      }
+    ],
+    "ranked": [
+      "2611.03753",
+      "2611.01062",
+      "2611.01368",
+      "2611.01297",
+      "2611.00994",
+      "2611.00867",
+      "2611.05227",
+      "2611.00888",
+      "2611.00938",
+      "2611.04045",
+      "2611.01254",
+      "2611.01106",
+      "2611.01157",
+      "2611.01177",
+      "2611.01369",
+      "2611.05608",
+      "2611.01164",
+      "2611.01114",
+      "2611.00760",
+      "2611.05584",
+      "2611.04445",
+      "2611.04610",
+      "2611.05086",
+      "2611.05778",
+      "2611.06266",
+      "2611.05644",
+      "2611.03550",
+      "2611.04139",
+      "2611.01169",
+      "2611.00910",
+      "2611.00965",
+      "2611.01017",
+      "2611.00929",
+      "2611.00869",
+      "2611.00705",
+      "2611.00865",
+      "2611.01122",
+      "2611.04727",
+      "2611.05123",
+      "2611.05456"
+    ]
+  },
+  "all_100_budget_50": {
+    "candidates": 100,
+    "eligible": 10,
+    "daily_budget": 50,
+    "exploration_slots": 10,
+    "selected": 20,
+    "exploration": 10,
+    "seed": "2026-12-09",
+    "coverage": {
+      "papers_with_authors": 100,
+      "paper_author_rows": 411,
+      "author_rows_with_affiliation": 244,
+      "author_rows_with_openalex_id": 297,
+      "author_rows_with_history": 187,
+      "papers_with_affiliation": 76,
+      "papers_with_named_institution": 73,
+      "papers_with_ror": 73,
+      "papers_with_priority_institution": 7,
+      "papers_with_history": 76
+    },
+    "batches": [
+      {
+        "2203.09227": "relevance",
+        "2611.05644": "exploration",
+        "2611.00604": "relevance",
+        "2611.00965": "exploration",
+        "1603.06560": "relevance",
+        "2611.01308": "exploration",
+        "2611.00411": "relevance",
+        "2611.00696": "exploration",
+        "1807.01774": "relevance",
+        "2611.00682": "exploration",
+        "2611.00461": "relevance",
+        "2611.05608": "exploration",
+        "2611.00094": "relevance",
+        "2611.00538": "exploration",
+        "2611.00388": "relevance",
+        "2611.03753": "exploration",
+        "2611.00011": "relevance",
+        "2611.00439": "exploration",
+        "1206.2944": "relevance",
+        "2611.00811": "exploration"
+      }
+    ],
+    "ranked": [
+      {
+        "paper_id": "2203.09227",
+        "version": "3",
+        "primary_category": "cs.NE",
+        "matched_topics": [
+          "heuristic search",
+          "combinatorial optimization",
+          "solver configuration"
+        ],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.96,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.816,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "2611.00604",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [
+          "heuristic search",
+          "combinatorial optimization"
+        ],
+        "institutions": [
+          {
+            "name": "University of Alberta",
+            "ror": "https://ror.org/0160cpw27",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225198544",
+        "authors_truncated": false,
+        "relevance": 0.84,
+        "history_bonus": 0.0881,
+        "institution_bonus": 0.0,
+        "score": 0.8021,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "1603.06560",
+        "version": "4",
+        "primary_category": "cs.LG",
+        "matched_topics": [
+          "solver configuration"
+        ],
+        "institutions": [
+          {
+            "name": "Carnegie Mellon University",
+            "ror": "https://ror.org/05x2bcf33",
+            "priority_listed": true
+          },
+          {
+            "name": "Google (United States)",
+            "ror": "https://ror.org/00njsd438",
+            "priority_listed": false
+          },
+          {
+            "name": "Google Research",
+            "ror": null,
+            "priority_listed": true
+          },
+          {
+            "name": "University of Washington",
+            "ror": "https://ror.org/00cvxb145",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W2963815651",
+        "authors_truncated": false,
+        "relevance": 0.52,
+        "history_bonus": 0.0652,
+        "institution_bonus": 0.0475,
+        "score": 0.5547,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "2611.00411",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [
+          "combinatorial optimization"
+        ],
+        "institutions": [
+          {
+            "name": "Princeton University",
+            "ror": "https://ror.org/00hx57361",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225158812",
+        "authors_truncated": false,
+        "relevance": 0.52,
+        "history_bonus": 0.1,
+        "institution_bonus": 0.0,
+        "score": 0.542,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "1807.01774",
+        "version": "1",
+        "primary_category": "cs.LG",
+        "matched_topics": [
+          "solver configuration"
+        ],
+        "institutions": [
+          {
+            "name": "University of Freiburg",
+            "ror": "https://ror.org/0245cg223",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W2804268694",
+        "authors_truncated": false,
+        "relevance": 0.52,
+        "history_bonus": 0.0739,
+        "institution_bonus": 0.0,
+        "score": 0.5159,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "2611.00461",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [
+          "combinatorial optimization"
+        ],
+        "institutions": [
+          {
+            "name": "Rutgers, The State University of New Jersey",
+            "ror": "https://ror.org/05vt9qd57",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Alberta",
+            "ror": "https://ror.org/0160cpw27",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225136700",
+        "authors_truncated": false,
+        "relevance": 0.52,
+        "history_bonus": 0.0734,
+        "institution_bonus": 0.0,
+        "score": 0.5154,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "2611.00094",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [
+          "combinatorial optimization"
+        ],
+        "institutions": [
+          {
+            "name": "Lanzhou University",
+            "ror": "https://ror.org/01mkqqe32",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225190017",
+        "authors_truncated": false,
+        "relevance": 0.52,
+        "history_bonus": 0.0529,
+        "institution_bonus": 0.0,
+        "score": 0.4949,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "2611.00388",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [
+          "routing"
+        ],
+        "institutions": [
+          {
+            "name": "Carnegie Mellon University",
+            "ror": "https://ror.org/05x2bcf33",
+            "priority_listed": true
+          }
+        ],
+        "work_id": "https://openalex.org/W7225155690",
+        "authors_truncated": false,
+        "relevance": 0.52,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0425,
+        "score": 0.4845,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "2611.00011",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [
+          "combinatorial optimization"
+        ],
+        "institutions": [
+          {
+            "name": "Arizona State University",
+            "ror": "https://ror.org/03efmqc40",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225178090",
+        "authors_truncated": false,
+        "relevance": 0.42,
+        "history_bonus": 0.083,
+        "institution_bonus": 0.0,
+        "score": 0.44,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "1206.2944",
+        "version": "2",
+        "primary_category": "stat.ML",
+        "matched_topics": [
+          "solver configuration"
+        ],
+        "institutions": [
+          {
+            "name": "Harvard University",
+            "ror": "https://ror.org/03vek6s52",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Toronto",
+            "ror": "https://ror.org/03dbr7087",
+            "priority_listed": false
+          },
+          {
+            "name": "Université de Sherbrooke",
+            "ror": "https://ror.org/00kybxq39",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W2131241448",
+        "authors_truncated": false,
+        "relevance": 0.42,
+        "history_bonus": 0.0702,
+        "institution_bonus": 0.0,
+        "score": 0.4272,
+        "selection": "relevance"
+      },
+      {
+        "paper_id": "2611.01308",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [
+          "parallel computing"
+        ],
+        "institutions": [
+          {
+            "name": "California Institute of Technology",
+            "ror": "https://ror.org/05dxps055",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225153497",
+        "authors_truncated": false,
+        "relevance": 0.32,
+        "history_bonus": 0.1,
+        "institution_bonus": 0.0,
+        "score": 0.372,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.03753",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [
+          "parallel computing"
+        ],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.32,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.272,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.01062",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Ben-Gurion University of the Negev",
+            "ror": "https://ror.org/05tkyf982",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225139105",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0749,
+        "institution_bonus": 0.0,
+        "score": 0.1599,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01368",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225137421",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0721,
+        "institution_bonus": 0.0,
+        "score": 0.1571,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01297",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Bar-Ilan University",
+            "ror": "https://ror.org/03kgsv495",
+            "priority_listed": false
+          },
+          {
+            "name": "Tel Aviv University",
+            "ror": "https://ror.org/04mhzgx49",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225192672",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0575,
+        "institution_bonus": 0.0,
+        "score": 0.1425,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01673",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Kavli Institute for Particle Astrophysics and Cosmology",
+            "ror": "https://ror.org/00pwqz914",
+            "priority_listed": false
+          },
+          {
+            "name": "SLAC National Accelerator Laboratory",
+            "ror": "https://ror.org/05gzmn429",
+            "priority_listed": false
+          },
+          {
+            "name": "Stanford University",
+            "ror": "https://ror.org/00f54p054",
+            "priority_listed": true
+          }
+        ],
+        "work_id": "https://openalex.org/W7225187080",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.1,
+        "institution_bonus": 0.0425,
+        "score": 0.1425,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00472",
+        "version": "2",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Stanford University",
+            "ror": "https://ror.org/00f54p054",
+            "priority_listed": true
+          }
+        ],
+        "work_id": "https://openalex.org/W7225172447",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0875,
+        "institution_bonus": 0.0425,
+        "score": 0.13,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00994",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225175015",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0409,
+        "institution_bonus": 0.0,
+        "score": 0.1259,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00648",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Beijing National Research Center for Information Science and Technology",
+            "ror": "https://ror.org/02tcm9e24",
+            "priority_listed": false
+          },
+          {
+            "name": "Tsinghua University",
+            "ror": "https://ror.org/03cve4549",
+            "priority_listed": true
+          }
+        ],
+        "work_id": "https://openalex.org/W7225192534",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0853,
+        "institution_bonus": 0.04,
+        "score": 0.1253,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00146",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Oregon State University",
+            "ror": "https://ror.org/00ysfqy60",
+            "priority_listed": false
+          },
+          {
+            "name": "Purdue University West Lafayette",
+            "ror": "https://ror.org/02dqehb95",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Würzburg",
+            "ror": "https://ror.org/00fbnyb24",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225151984",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0316,
+        "institution_bonus": 0.0,
+        "score": 0.1166,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00480",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Eli Lilly (United States)",
+            "ror": "https://ror.org/01qat3289",
+            "priority_listed": false
+          },
+          {
+            "name": "McGill University",
+            "ror": "https://ror.org/01pxwe438",
+            "priority_listed": false
+          },
+          {
+            "name": "Mila - Quebec Artificial Intelligence Institute",
+            "ror": "https://ror.org/05c22rx21",
+            "priority_listed": false
+          },
+          {
+            "name": "Stanford University",
+            "ror": "https://ror.org/00f54p054",
+            "priority_listed": true
+          },
+          {
+            "name": "Tsinghua University",
+            "ror": "https://ror.org/03cve4549",
+            "priority_listed": true
+          }
+        ],
+        "work_id": "https://openalex.org/W7225146089",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0725,
+        "institution_bonus": 0.0425,
+        "score": 0.115,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01657",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Beijing City University",
+            "ror": "https://ror.org/01jfjwr55",
+            "priority_listed": false
+          },
+          {
+            "name": "Chinese Academy of Sciences",
+            "ror": "https://ror.org/034t30j35",
+            "priority_listed": false
+          },
+          {
+            "name": "Purple Mountain Observatory",
+            "ror": "https://ror.org/02eb4t121",
+            "priority_listed": true
+          },
+          {
+            "name": "Shanghai Astronomical Observatory",
+            "ror": "https://ror.org/003n8re58",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225192447",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0595,
+        "institution_bonus": 0.045,
+        "score": 0.1045,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00682",
+        "version": "2",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Rutgers, The State University of New Jersey",
+            "ror": "https://ror.org/05vt9qd57",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225196400",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0176,
+        "institution_bonus": 0.0,
+        "score": 0.1026,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.00811",
+        "version": "2",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Science and Technology of China",
+            "ror": "https://ror.org/04c4dkn09",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225197018",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0176,
+        "institution_bonus": 0.0,
+        "score": 0.1026,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.00150",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Harvard University",
+            "ror": "https://ror.org/03vek6s52",
+            "priority_listed": false
+          },
+          {
+            "name": "Universidad de Concepción",
+            "ror": "https://ror.org/0460jpj73",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225145583",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.1,
+        "institution_bonus": 0.0,
+        "score": 0.1,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00867",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Macau",
+            "ror": "https://ror.org/01r4q9n85",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225160826",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.1,
+        "institution_bonus": 0.0,
+        "score": 0.1,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.02029",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Emory University",
+            "ror": "https://ror.org/03czfpz43",
+            "priority_listed": false
+          },
+          {
+            "name": "Kobe University",
+            "ror": "https://ror.org/03tgsfw79",
+            "priority_listed": false
+          },
+          {
+            "name": "Research Institute for Economics & Business Administration, Kobe University",
+            "ror": "https://ror.org/037tarv08",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225198667",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.1,
+        "institution_bonus": 0.0,
+        "score": 0.1,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05227",
+        "version": "2",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225240887",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.1,
+        "institution_bonus": 0.0,
+        "score": 0.1,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00888",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Duke University",
+            "ror": "https://ror.org/00py81415",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225165132",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0957,
+        "institution_bonus": 0.0,
+        "score": 0.0957,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.02061",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Sapienza University of Rome",
+            "ror": "https://ror.org/02be6w209",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225139409",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0951,
+        "institution_bonus": 0.0,
+        "score": 0.0951,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00938",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "BOKU University",
+            "ror": "https://ror.org/057ff4y42",
+            "priority_listed": false
+          },
+          {
+            "name": "Michigan State University",
+            "ror": "https://ror.org/05hs6h993",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Massachusetts Amherst",
+            "ror": "https://ror.org/0072zz521",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225183380",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0912,
+        "institution_bonus": 0.0,
+        "score": 0.0912,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.02860",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Centre de physique des particules de Marseille",
+            "ror": "https://ror.org/00fw8bp86",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225205013",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0893,
+        "institution_bonus": 0.0,
+        "score": 0.0893,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01820",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "RIKEN Nishina Center",
+            "ror": "https://ror.org/05tqx4s13",
+            "priority_listed": false
+          },
+          {
+            "name": "RIKEN Pioneering Research Institute",
+            "ror": "https://ror.org/01s6zhz21",
+            "priority_listed": false
+          },
+          {
+            "name": "Rikkyo University",
+            "ror": "https://ror.org/00x194q47",
+            "priority_listed": false
+          },
+          {
+            "name": "Tokyo University of Science",
+            "ror": "https://ror.org/05sj3n476",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225154631",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0887,
+        "institution_bonus": 0.0,
+        "score": 0.0887,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.04045",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Istituto Nazionale di Fisica Nucleare, Sezione di Milano Bicocca",
+            "ror": "https://ror.org/03xejxm22",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Milano-Bicocca",
+            "ror": "https://ror.org/01ynf4891",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225235249",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0887,
+        "institution_bonus": 0.0,
+        "score": 0.0887,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01254",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225140569",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0874,
+        "institution_bonus": 0.0,
+        "score": 0.0874,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00549",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Pfizer (United States)",
+            "ror": "https://ror.org/01xdqrp08",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225141191",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.087,
+        "institution_bonus": 0.0,
+        "score": 0.087,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01988",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "CEA Paris-Saclay",
+            "ror": "https://ror.org/03n15ch10",
+            "priority_listed": false
+          },
+          {
+            "name": "CEA Paris-Saclay - Etablissement de Saclay",
+            "ror": "https://ror.org/01fv25t22",
+            "priority_listed": false
+          },
+          {
+            "name": "Chinese Academy of Sciences",
+            "ror": "https://ror.org/034t30j35",
+            "priority_listed": false
+          },
+          {
+            "name": "Commissariat à l'Énergie Atomique et aux Énergies Alternatives",
+            "ror": "https://ror.org/00jjx8s55",
+            "priority_listed": false
+          },
+          {
+            "name": "Institut de Recherche sur les Lois Fondamentales de l'Univers",
+            "ror": "https://ror.org/05k705z76",
+            "priority_listed": false
+          },
+          {
+            "name": "Institute of Modern Physics",
+            "ror": "https://ror.org/03x8rhq63",
+            "priority_listed": false
+          },
+          {
+            "name": "Lawrence Berkeley National Laboratory",
+            "ror": "https://ror.org/02jbv0t02",
+            "priority_listed": false
+          },
+          {
+            "name": "Shanghai Astronomical Observatory",
+            "ror": "https://ror.org/003n8re58",
+            "priority_listed": false
+          },
+          {
+            "name": "Shanghai Jiao Tong University",
+            "ror": "https://ror.org/0220qvk04",
+            "priority_listed": false
+          },
+          {
+            "name": "Shanghai Key Laboratory for Particle Physics and Cosmology",
+            "ror": "https://ror.org/026y40n38",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Chinese Academy of Sciences",
+            "ror": "https://ror.org/05qbk4x57",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Waterloo",
+            "ror": "https://ror.org/01aff2v68",
+            "priority_listed": false
+          },
+          {
+            "name": "Université Paris-Saclay",
+            "ror": "https://ror.org/03xjwb503",
+            "priority_listed": false
+          },
+          {
+            "name": "Yunnan University",
+            "ror": "https://ror.org/0040axw97",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225195653",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0852,
+        "institution_bonus": 0.0,
+        "score": 0.0852,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01106",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Shenzhen MSU-BIT University",
+            "ror": "https://ror.org/02q963474",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225190929",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.085,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01157",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Chinese University of Hong Kong, Shenzhen",
+            "ror": "https://ror.org/02d5ks197",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225172236",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.085,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01177",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "The University of Tokyo",
+            "ror": "https://ror.org/057zh3y96",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225168840",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.085,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01369",
+        "version": "1",
+        "primary_category": "cs.DS",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225165551",
+        "authors_truncated": false,
+        "relevance": 0.1,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.085,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05608",
+        "version": "3",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Glasgow",
+            "ror": "https://ror.org/00vtgdb53",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225297298",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0837,
+        "institution_bonus": 0.0,
+        "score": 0.0837,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.00801",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Beijing Institute of Technology",
+            "ror": "https://ror.org/01skt4w74",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Nairobi",
+            "ror": "https://ror.org/02y9nww90",
+            "priority_listed": false
+          },
+          {
+            "name": "University of the Witwatersrand",
+            "ror": "https://ror.org/03rp50x72",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225163843",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0835,
+        "institution_bonus": 0.0,
+        "score": 0.0835,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01164",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225204780",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0826,
+        "institution_bonus": 0.0,
+        "score": 0.0826,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00488",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225171920",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0786,
+        "institution_bonus": 0.0,
+        "score": 0.0786,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.02716",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Hong Kong Baptist University",
+            "ror": "https://ror.org/0145fw131",
+            "priority_listed": false
+          },
+          {
+            "name": "Xi'an Jiaotong University",
+            "ror": "https://ror.org/017zhmm22",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225153164",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0786,
+        "institution_bonus": 0.0,
+        "score": 0.0786,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01114",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225144895",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0769,
+        "institution_bonus": 0.0,
+        "score": 0.0769,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00760",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Amsterdam Public Health",
+            "ror": "https://ror.org/0258apj61",
+            "priority_listed": false
+          },
+          {
+            "name": "Amsterdam UMC Location Vrije Universiteit Amsterdam",
+            "ror": "https://ror.org/00q6h8f30",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225185621",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0768,
+        "institution_bonus": 0.0,
+        "score": 0.0768,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05584",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225341268",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0762,
+        "institution_bonus": 0.0,
+        "score": 0.0762,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00467",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Purdue University West Lafayette",
+            "ror": "https://ror.org/02dqehb95",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225149573",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0752,
+        "institution_bonus": 0.0,
+        "score": 0.0752,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.04445",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Aryabhatta Research Institute of Observational Sciences",
+            "ror": "https://ror.org/02t4nyn12",
+            "priority_listed": false
+          },
+          {
+            "name": "M.J.P. Rohilkhand University",
+            "ror": "https://ror.org/02e3nay30",
+            "priority_listed": false
+          },
+          {
+            "name": "National University of Uzbekistan",
+            "ror": "https://ror.org/011647w73",
+            "priority_listed": false
+          },
+          {
+            "name": "Peking University",
+            "ror": "https://ror.org/02v51f717",
+            "priority_listed": false
+          },
+          {
+            "name": "Physical Research Laboratory",
+            "ror": "https://ror.org/02p0p4q62",
+            "priority_listed": false
+          },
+          {
+            "name": "Ulugh Beg Astronomical Institute",
+            "ror": "https://ror.org/01avs2k90",
+            "priority_listed": false
+          },
+          {
+            "name": "University of British Columbia",
+            "ror": "https://ror.org/03rmrcq20",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Calcutta",
+            "ror": "https://ror.org/01e7v7w47",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Liège",
+            "ror": "https://ror.org/00afp2z80",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225247739",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.075,
+        "institution_bonus": 0.0,
+        "score": 0.075,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.04610",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Aryabhatta Research Institute of Observational Sciences",
+            "ror": "https://ror.org/02t4nyn12",
+            "priority_listed": false
+          },
+          {
+            "name": "M.J.P. Rohilkhand University",
+            "ror": "https://ror.org/02e3nay30",
+            "priority_listed": false
+          },
+          {
+            "name": "National University of Uzbekistan",
+            "ror": "https://ror.org/011647w73",
+            "priority_listed": false
+          },
+          {
+            "name": "Peking University",
+            "ror": "https://ror.org/02v51f717",
+            "priority_listed": false
+          },
+          {
+            "name": "Physical Research Laboratory",
+            "ror": "https://ror.org/02p0p4q62",
+            "priority_listed": false
+          },
+          {
+            "name": "Ulugh Beg Astronomical Institute",
+            "ror": "https://ror.org/01avs2k90",
+            "priority_listed": false
+          },
+          {
+            "name": "University of British Columbia",
+            "ror": "https://ror.org/03rmrcq20",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Calcutta",
+            "ror": "https://ror.org/01e7v7w47",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Liège",
+            "ror": "https://ror.org/00afp2z80",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225272988",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.075,
+        "institution_bonus": 0.0,
+        "score": 0.075,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05086",
+        "version": "2",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Leeds",
+            "ror": "https://ror.org/024mrxd33",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225249542",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0749,
+        "institution_bonus": 0.0,
+        "score": 0.0749,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00417",
+        "version": "2",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Harvard University",
+            "ror": "https://ror.org/03vek6s52",
+            "priority_listed": false
+          },
+          {
+            "name": "New York State Office of Mental Health",
+            "ror": "https://ror.org/01b2wv937",
+            "priority_listed": false
+          },
+          {
+            "name": "RAND Corporation",
+            "ror": "https://ror.org/00f2z7n96",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225165017",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0705,
+        "institution_bonus": 0.0,
+        "score": 0.0705,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05778",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "The University of Sydney",
+            "ror": "https://ror.org/0384j8v12",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225295875",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0698,
+        "institution_bonus": 0.0,
+        "score": 0.0698,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00565",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Southall Environmental Associates (United States)",
+            "ror": "https://ror.org/02r7rkw80",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Arizona",
+            "ror": "https://ror.org/03m2x1q45",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225185801",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0693,
+        "institution_bonus": 0.0,
+        "score": 0.0693,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00332",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Oregon State University",
+            "ror": "https://ror.org/00ysfqy60",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225188769",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0676,
+        "institution_bonus": 0.0,
+        "score": 0.0676,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00862",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225177037",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0667,
+        "institution_bonus": 0.0,
+        "score": 0.0667,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.06266",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "The University of Tokyo",
+            "ror": "https://ror.org/057zh3y96",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Leeds",
+            "ror": "https://ror.org/024mrxd33",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225348539",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0665,
+        "institution_bonus": 0.0,
+        "score": 0.0665,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05644",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "National Research University Higher School of Economics",
+            "ror": "https://ror.org/055f7t516",
+            "priority_listed": false
+          },
+          {
+            "name": "University of California, Davis",
+            "ror": "https://ror.org/05rrcem69",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225291224",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.064,
+        "institution_bonus": 0.0,
+        "score": 0.064,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.03550",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Bonn",
+            "ror": "https://ror.org/041nas322",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225178459",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0632,
+        "institution_bonus": 0.0,
+        "score": 0.0632,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.04139",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Futurewei Technologies (United States)",
+            "ror": "https://ror.org/036gec653",
+            "priority_listed": false
+          },
+          {
+            "name": "New Jersey Institute of Technology",
+            "ror": "https://ror.org/05e74xb87",
+            "priority_listed": false
+          },
+          {
+            "name": "Stony Brook University",
+            "ror": "https://ror.org/05qghxh33",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Technology Sydney",
+            "ror": "https://ror.org/03f0f6041",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225236260",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0632,
+        "institution_bonus": 0.0,
+        "score": 0.0632,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.02443",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Kyoto University",
+            "ror": "https://ror.org/02kpeqv85",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225138027",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.061,
+        "institution_bonus": 0.0,
+        "score": 0.061,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00770",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225202527",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0605,
+        "institution_bonus": 0.0,
+        "score": 0.0605,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01169",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225164755",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0595,
+        "institution_bonus": 0.0,
+        "score": 0.0595,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.03075",
+        "version": "2",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Monash University",
+            "ror": "https://ror.org/02bfwt286",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225144256",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0586,
+        "institution_bonus": 0.0,
+        "score": 0.0586,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.03250",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Minnesota",
+            "ror": "https://ror.org/017zqws13",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Minnesota System",
+            "ror": "https://ror.org/03grvy078",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225180340",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0502,
+        "institution_bonus": 0.0,
+        "score": 0.0502,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00439",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Worcester Polytechnic Institute",
+            "ror": "https://ror.org/05ejpqr48",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225169221",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0495,
+        "institution_bonus": 0.0,
+        "score": 0.0495,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.00677",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Central Bank of the Republic of Turkey",
+            "ror": "https://ror.org/01h4f0m46",
+            "priority_listed": false
+          },
+          {
+            "name": "University of Mannheim",
+            "ror": "https://ror.org/031bsb921",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225160907",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0492,
+        "institution_bonus": 0.0,
+        "score": 0.0492,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00426",
+        "version": "2",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Ruhr University Bochum",
+            "ror": "https://ror.org/04tsk2644",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225137594",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0466,
+        "institution_bonus": 0.0,
+        "score": 0.0466,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00348",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Duisburg-Essen",
+            "ror": "https://ror.org/04mz5ra38",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225164521",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0456,
+        "institution_bonus": 0.0,
+        "score": 0.0456,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00910",
+        "version": "2",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Huawei Technologies (Sweden)",
+            "ror": "https://ror.org/0500fyd17",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225188271",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0456,
+        "institution_bonus": 0.0,
+        "score": 0.0456,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00696",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Yonsei University",
+            "ror": "https://ror.org/01wjejq96",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225187791",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0409,
+        "institution_bonus": 0.0,
+        "score": 0.0409,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.00965",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Fudan University",
+            "ror": "https://ror.org/013q1eq08",
+            "priority_listed": false
+          },
+          {
+            "name": "New York University Shanghai",
+            "ror": "https://ror.org/02vpsdb40",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225199019",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0347,
+        "institution_bonus": 0.0,
+        "score": 0.0347,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.01017",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Manitoba",
+            "ror": "https://ror.org/02gfys938",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7213565170",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0279,
+        "institution_bonus": 0.0,
+        "score": 0.0279,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01854",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Yale University",
+            "ror": "https://ror.org/03v76x132",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225169668",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0279,
+        "institution_bonus": 0.0,
+        "score": 0.0279,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.03079",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225152693",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0279,
+        "institution_bonus": 0.0,
+        "score": 0.0279,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00929",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Fudan University",
+            "ror": "https://ror.org/013q1eq08",
+            "priority_listed": false
+          },
+          {
+            "name": "New York University Shanghai",
+            "ror": "https://ror.org/02vpsdb40",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225152006",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0269,
+        "institution_bonus": 0.0,
+        "score": 0.0269,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00326",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225183299",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0176,
+        "institution_bonus": 0.0,
+        "score": 0.0176,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01806",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Peking University",
+            "ror": "https://ror.org/02v51f717",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225149160",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0176,
+        "institution_bonus": 0.0,
+        "score": 0.0176,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00869",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "SRM University",
+            "ror": "https://ror.org/037skf023",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225154693",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.014,
+        "institution_bonus": 0.0,
+        "score": 0.014,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00160",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00225",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00361",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225194958",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00538",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Science and Technology of China",
+            "ror": "https://ror.org/04c4dkn09",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225187021",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": "exploration"
+      },
+      {
+        "paper_id": "2611.00553",
+        "version": "2",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Renmin University of China",
+            "ror": "https://ror.org/041pakw92",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225185760",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00560",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Beijing University of Posts and Telecommunications",
+            "ror": "https://ror.org/04w9fbh59",
+            "priority_listed": false
+          },
+          {
+            "name": "State Key Laboratory of Networking and Switching Technology",
+            "ror": "https://ror.org/00qtv5q45",
+            "priority_listed": false
+          },
+          {
+            "name": "Xidian University",
+            "ror": "https://ror.org/05s92vm98",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225175201",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00607",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Chicago",
+            "ror": "https://ror.org/024mw5h28",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225200761",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00695",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of Massachusetts Amherst",
+            "ror": "https://ror.org/0072zz521",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225159595",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00705",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Zhejiang University",
+            "ror": "https://ror.org/00a2xv884",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225200228",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00847",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.00865",
+        "version": "1",
+        "primary_category": "stat.ME",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225149951",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01122",
+        "version": "1",
+        "primary_category": "eess.SP",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225204366",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01670",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.01799",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.02313",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.03345",
+        "version": "2",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "Bocconi University",
+            "ror": "https://ror.org/05crjpb27",
+            "priority_listed": false
+          },
+          {
+            "name": "Cornell University",
+            "ror": "https://ror.org/05bnh6r87",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225145625",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.04727",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": "https://openalex.org/W7225233780",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05123",
+        "version": "1",
+        "primary_category": "astro-ph.IM",
+        "matched_topics": [],
+        "institutions": [],
+        "work_id": null,
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      },
+      {
+        "paper_id": "2611.05456",
+        "version": "1",
+        "primary_category": "econ.EM",
+        "matched_topics": [],
+        "institutions": [
+          {
+            "name": "University of South Carolina",
+            "ror": "https://ror.org/02b6qw903",
+            "priority_listed": false
+          }
+        ],
+        "work_id": "https://openalex.org/W7225304261",
+        "authors_truncated": false,
+        "relevance": 0.0,
+        "history_bonus": 0.0,
+        "institution_bonus": 0.0,
+        "score": 0.0,
+        "selection": null
+      }
+    ]
+  },
+  "all_100_budget_100": {
+    "candidates": 100,
+    "eligible": 10,
+    "daily_budget": 100,
+    "exploration_slots": 20,
+    "selected": 30,
+    "exploration": 20,
+    "seed": "2026-12-09",
+    "coverage": {
+      "papers_with_authors": 100,
+      "paper_author_rows": 411,
+      "author_rows_with_affiliation": 244,
+      "author_rows_with_openalex_id": 297,
+      "author_rows_with_history": 187,
+      "papers_with_affiliation": 76,
+      "papers_with_named_institution": 73,
+      "papers_with_ror": 73,
+      "papers_with_priority_institution": 7,
+      "papers_with_history": 76
+    },
+    "batches": [
+      {
+        "2203.09227": "relevance",
+        "2611.05644": "exploration",
+        "2611.00965": "exploration",
+        "2611.00604": "relevance",
+        "2611.01308": "exploration",
+        "2611.00696": "exploration",
+        "1603.06560": "relevance",
+        "2611.00682": "exploration",
+        "2611.05608": "exploration",
+        "2611.00411": "relevance",
+        "2611.00538": "exploration",
+        "2611.03753": "exploration",
+        "1807.01774": "relevance",
+        "2611.00439": "exploration",
+        "2611.00811": "exploration",
+        "2611.00461": "relevance",
+        "2611.00348": "exploration",
+        "2611.00760": "exploration",
+        "2611.00094": "relevance",
+        "2611.04727": "exploration",
+        "2611.01164": "exploration",
+        "2611.00388": "relevance",
+        "2611.01106": "exploration",
+        "2611.02443": "exploration",
+        "2611.00011": "relevance",
+        "2611.00417": "exploration",
+        "2611.04045": "exploration",
+        "1206.2944": "relevance",
+        "2611.00426": "exploration",
+        "2611.00994": "exploration"
+      }
+    ],
+    "ranked": [
+      "2203.09227",
+      "2611.00604",
+      "1603.06560",
+      "2611.00411",
+      "1807.01774",
+      "2611.00461",
+      "2611.00094",
+      "2611.00388",
+      "2611.00011",
+      "1206.2944",
+      "2611.01308",
+      "2611.03753",
+      "2611.01062",
+      "2611.01368",
+      "2611.01297",
+      "2611.01673",
+      "2611.00472",
+      "2611.00994",
+      "2611.00648",
+      "2611.00146",
+      "2611.00480",
+      "2611.01657",
+      "2611.00682",
+      "2611.00811",
+      "2611.00150",
+      "2611.00867",
+      "2611.02029",
+      "2611.05227",
+      "2611.00888",
+      "2611.02061",
+      "2611.00938",
+      "2611.02860",
+      "2611.01820",
+      "2611.04045",
+      "2611.01254",
+      "2611.00549",
+      "2611.01988",
+      "2611.01106",
+      "2611.01157",
+      "2611.01177",
+      "2611.01369",
+      "2611.05608",
+      "2611.00801",
+      "2611.01164",
+      "2611.00488",
+      "2611.02716",
+      "2611.01114",
+      "2611.00760",
+      "2611.05584",
+      "2611.00467",
+      "2611.04445",
+      "2611.04610",
+      "2611.05086",
+      "2611.00417",
+      "2611.05778",
+      "2611.00565",
+      "2611.00332",
+      "2611.00862",
+      "2611.06266",
+      "2611.05644",
+      "2611.03550",
+      "2611.04139",
+      "2611.02443",
+      "2611.00770",
+      "2611.01169",
+      "2611.03075",
+      "2611.03250",
+      "2611.00439",
+      "2611.00677",
+      "2611.00426",
+      "2611.00348",
+      "2611.00910",
+      "2611.00696",
+      "2611.00965",
+      "2611.01017",
+      "2611.01854",
+      "2611.03079",
+      "2611.00929",
+      "2611.00326",
+      "2611.01806",
+      "2611.00869",
+      "2611.00160",
+      "2611.00225",
+      "2611.00361",
+      "2611.00538",
+      "2611.00553",
+      "2611.00560",
+      "2611.00607",
+      "2611.00695",
+      "2611.00705",
+      "2611.00847",
+      "2611.00865",
+      "2611.01122",
+      "2611.01670",
+      "2611.01799",
+      "2611.02313",
+      "2611.03345",
+      "2611.04727",
+      "2611.05123",
+      "2611.05456"
+    ]
+  },
+  "all_100_without_openalex": {
+    "candidates": 100,
+    "eligible": 10,
+    "daily_budget": 50,
+    "exploration_slots": 10,
+    "selected": 20,
+    "exploration": 10,
+    "seed": "2026-12-09",
+    "coverage": {
+      "papers_with_authors": 100,
+      "paper_author_rows": 411,
+      "author_rows_with_affiliation": 0,
+      "author_rows_with_openalex_id": 0,
+      "author_rows_with_history": 0,
+      "papers_with_affiliation": 0,
+      "papers_with_named_institution": 0,
+      "papers_with_ror": 0,
+      "papers_with_priority_institution": 0,
+      "papers_with_history": 0
+    },
+    "batches": [
+      {
+        "2203.09227": "relevance",
+        "2611.05644": "exploration",
+        "2611.00604": "relevance",
+        "2611.00965": "exploration",
+        "1603.06560": "relevance",
+        "2611.01308": "exploration",
+        "1807.01774": "relevance",
+        "2611.00648": "exploration",
+        "2611.00094": "relevance",
+        "2611.00682": "exploration",
+        "2611.00388": "relevance",
+        "2611.05608": "exploration",
+        "2611.00411": "relevance",
+        "2611.00538": "exploration",
+        "2611.00461": "relevance",
+        "2611.03753": "exploration",
+        "1206.2944": "relevance",
+        "2611.00696": "exploration",
+        "2611.00011": "relevance",
+        "2611.00811": "exploration"
+      }
+    ],
+    "ranked": [
+      "2203.09227",
+      "2611.00604",
+      "1603.06560",
+      "1807.01774",
+      "2611.00094",
+      "2611.00388",
+      "2611.00411",
+      "2611.00461",
+      "1206.2944",
+      "2611.00011",
+      "2611.01308",
+      "2611.03753",
+      "2611.00146",
+      "2611.00682",
+      "2611.00811",
+      "2611.00994",
+      "2611.01062",
+      "2611.01106",
+      "2611.01157",
+      "2611.01177",
+      "2611.01297",
+      "2611.01368",
+      "2611.01369",
+      "2611.00150",
+      "2611.00160",
+      "2611.00225",
+      "2611.00326",
+      "2611.00332",
+      "2611.00348",
+      "2611.00361",
+      "2611.00417",
+      "2611.00426",
+      "2611.00439",
+      "2611.00467",
+      "2611.00472",
+      "2611.00480",
+      "2611.00488",
+      "2611.00538",
+      "2611.00549",
+      "2611.00553",
+      "2611.00560",
+      "2611.00565",
+      "2611.00607",
+      "2611.00648",
+      "2611.00677",
+      "2611.00695",
+      "2611.00696",
+      "2611.00705",
+      "2611.00760",
+      "2611.00770",
+      "2611.00801",
+      "2611.00847",
+      "2611.00862",
+      "2611.00865",
+      "2611.00867",
+      "2611.00869",
+      "2611.00888",
+      "2611.00910",
+      "2611.00929",
+      "2611.00938",
+      "2611.00965",
+      "2611.01017",
+      "2611.01114",
+      "2611.01122",
+      "2611.01164",
+      "2611.01169",
+      "2611.01254",
+      "2611.01657",
+      "2611.01670",
+      "2611.01673",
+      "2611.01799",
+      "2611.01806",
+      "2611.01820",
+      "2611.01854",
+      "2611.01988",
+      "2611.02029",
+      "2611.02061",
+      "2611.02313",
+      "2611.02443",
+      "2611.02716",
+      "2611.02860",
+      "2611.03075",
+      "2611.03079",
+      "2611.03250",
+      "2611.03345",
+      "2611.03550",
+      "2611.04045",
+      "2611.04139",
+      "2611.04445",
+      "2611.04610",
+      "2611.04727",
+      "2611.05086",
+      "2611.05123",
+      "2611.05227",
+      "2611.05456",
+      "2611.05584",
+      "2611.05608",
+      "2611.05644",
+      "2611.05778",
+      "2611.06266"
+    ]
+  }
+}
