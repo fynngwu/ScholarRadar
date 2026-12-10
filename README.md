@@ -2,7 +2,21 @@
 
 ScholarRadar 帮助个人研究者从前沿和历史论文中发现值得积累的数学与算法机制。当前的前沿摘要粗读由 Codex 驱动 DeepSeek 4.1 Flash（DSF），为后续全文核验和科研思想归纳提供线索。
 
-真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T09 低成本粗读验证](experiments/t09/README.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
+个性化推荐计划见 [路线图](ROADMAP.md)。真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T09 低成本粗读验证](experiments/t09/README.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
+
+## 本地论文向量与相似检索
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements-embeddings.txt
+python3 -m scholarradar.embeddings index data/archive/2026-12-09/metadata.json
+python3 -m scholarradar.embeddings similar 2612.11742 --limit 5
+```
+
+`index` 接收日刊或归档的 `papers` 列表，也可直接读论文 JSON 数组。每篇需要 `paper_id`、`version`、`title` 和 `abstract`。默认用 CPU 每批编码 8 篇，可用 `--device cuda:0` 和 `--batch-size` 调整。首次加载从 Hugging Face 下载固定版本的 GTE-Large，有权重缓存后可加 `--offline`。安装 CPU 版 PyTorch 可使用 [官方 CPU 索引](https://download.pytorch.org/whl/cpu)。
+
+向量保存在归档的 `analysis.sqlite3`，也可在子命令前用 `--database` 指定其他 SQLite 文件。每批单独提交，重复输入复用同版本同内容的向量，新版本保留独立记录，同版内容修订时重算。`similar` 查询已缓存的论文，可用 `--version` 指定查询版本，候选取每篇论文的最新缓存版本。两条命令均返回 JSON。
 
 ## 完整日任务与归档
 
