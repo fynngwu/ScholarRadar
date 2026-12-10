@@ -48,18 +48,12 @@ OpenAlex 对全部 409 个精确 DOI 的查询均成功返回，匹配 **0 篇**
 
 ## 复跑
 
-从仓库根目录使用同一份 RSS/Atom 规范化元数据、机构证据、排序配置和 OpenAlex 查询快照。复跑排序无需访问网络和 Luna。
+从仓库根目录使用同一份 RSS/Atom 规范化元数据、机构证据、排序配置和 OpenAlex 查询快照。筛选回放在本地完成。
 
 ```bash
 python3 -m experiments.t06.replay experiments/t06/daily-2026-12-09.json.gz \
-  --luna-input /tmp/scholarradar-t06-papers.json > /tmp/scholarradar-t06-results.json
+  --analysis-input /tmp/scholarradar-t06-papers.json > /tmp/scholarradar-t06-results.json
 diff -u experiments/t06/results.json /tmp/scholarradar-t06-results.json
 ```
 
-需要重新粗读时使用同一提示、Schema 和本地断点库。
-
-```bash
-python3 -m scholarradar.batch run /tmp/scholarradar-t06-papers.json \
-  --backend luna --database data/t06-luna.sqlite3 --timeout 300 \
-  --task-file experiments/t06/task.txt --schema-file experiments/t06/schema.json
-```
+上面的输入可交给当前的 [串行 DSF 分析入口](../../README.md#批次调用)。历史 Luna 日报对应的原始输出见 [粗读归档](luna.json)。

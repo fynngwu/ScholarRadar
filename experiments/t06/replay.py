@@ -51,7 +51,7 @@ def main():
     parser.add_argument("day", type=Path)
     parser.add_argument("--affiliations", type=Path, default=HERE / "affiliations.json")
     parser.add_argument("--metadata", type=Path, default=HERE / "openalex.json")
-    parser.add_argument("--luna-input", type=Path, help="Export the selected batch in arXiv ID order")
+    parser.add_argument("--analysis-input", type=Path, help="Export the selected batch in arXiv ID order")
     args = parser.parse_args()
     day, config = read(args.day), read(HERE / "priority.json")
     verified, metadata = read(args.affiliations), read(args.metadata)
@@ -100,11 +100,11 @@ def main():
                               exploration_audit=bool(row.get("exploration_audit")),
                               institution_source=verified.get(paper_id, {}).get("source"))
     final = outputs["55_15_30"]
-    if args.luna_input:
+    if args.analysis_input:
         if len(final["batches"]) != 1:
             parser.error("The T06 experiment expects exactly one batch")
         batch = sorted(final["batches"][0], key=lambda paper: paper["paper_id"])
-        args.luna_input.write_text(json.dumps(batch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.analysis_input.write_text(json.dumps(batch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     result = {"publication_date": day["publication_date"], "feeds": day["feeds"], "profiles": cases,
               "openalex": {k: v for k, v in metadata.items() if k != "papers"},
               "categories": metrics, "papers": dict(sorted(details.items()))}

@@ -1,4 +1,4 @@
-"""Rank a day of arXiv candidates locally and emit inputs for the Luna batch CLI."""
+"""Rank a day of arXiv candidates locally and emit inputs for serial analysis."""
 
 import argparse
 from collections import Counter, deque
