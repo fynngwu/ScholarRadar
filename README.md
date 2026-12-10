@@ -2,7 +2,7 @@
 
 ScholarRadar 是面向个人研究者的本地 arXiv 论文推荐与科研思想库项目。摘要粗读由 Codex 驱动 DeepSeek 4.1 Flash（DSF），用于筛出值得深入核验的论文和可迁移机制。
 
-真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T06 筛选验证](experiments/t06/README.md)、[12 月 9 日科研日报](experiments/t06/report-2026-12-09.md) 和 [T07 串行分析验证与实验归档](experiments/t07/README.md)。
+真实日刊与模型实测见 [项目进度](PROGRESS.md)、[12 月 9 日科研日报](experiments/t06/report-2026-12-09.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
 
 ## arXiv 日刊
 
@@ -10,7 +10,7 @@ ScholarRadar 是面向个人研究者的本地 arXiv 论文推荐与科研思想
 
 ```bash
 python3 -m scholarradar.daily --atom > daily.json
-python3 -m scholarradar.prefilter daily.json --budget 50 --seed "$(jq -r .publication_date daily.json)" > ranked.json
+python3 -m scholarradar.prefilter daily.json --seed "$(jq -r .publication_date daily.json)" > ranked.json
 ```
 
 ## 本地预筛选
@@ -18,14 +18,16 @@ python3 -m scholarradar.prefilter daily.json --budget 50 --seed "$(jq -r .public
 输入日刊 JSON、保存的 arXiv Atom XML 或候选 JSON 数组。JSON 每篇需有 `paper_id`、`version`、`title`、`abstract`，可加 `primary_category`、`categories` 和 `authors`。每名作者可有 `name` 与字符串数组 `affiliations`。已从相同版本正文核对的论文级机构可通过 `verified_institutions` 提供，每项包含 `name`，可选 `ror`。同一 arXiv ID 保留最高版本。
 
 ```bash
-python3 -m scholarradar.prefilter candidates.json --budget 50 --seed 2026-12-09 > ranked.json
+python3 -m scholarradar.prefilter candidates.json --seed 2026-12-09 > ranked.json
 ```
 
 如需用公开 OpenAlex 数据补全，可传 `--fetch-openalex openalex.json` 保存新快照。复跑用 `--metadata openalex.json`。单次查询包含最多 40 个 DOI 或作者 ID。免密钥请求受 OpenAlex 限额约束，有免费 API 密钥时可通过 `OPENALEX_API_KEY` 提供。缓存缺项仍可评分。 [OpenAlex 鉴权](https://help.openalex.org/api/authentication/)
 
-按需要复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。方向、作者履历、机构的默认权重为 55/15/30。机构与履历改变排序，常规名单的门槛由方向分决定。每日粗读预算默认 50 篇，可设到 100 篇。机制词为方向门槛下的候选提供探索入口，按主分类轮换，在有常规候选时实际探索占比最多为配置的 20%。有两个以上探索席位时，`exploration_audit` 可用其中一个席位抽查两套词表均未命中的候选，优先看常规和机制探索均未覆盖的分类。只剩探索候选时可保留一条合格线索。
+每日摘要粗读预算默认 200 篇，`--budget` 可调低。研究相关性、机构和作者履历的默认权重分别为 55%、30%、15%。机构采用软加权，常规名单的门槛由方向分决定。方向涵盖 TSP/CVRP、自动算法设计、GPU 并行计算、组合优化、PCB 布局布线、数学与数据结构、大模型训练、机器人与控制。预筛词表偏向成熟求解器、加速机制与 CPU/GPU 协同计算，常规超参数微调词不再单独计为研究方向。可复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。
 
-输出的 `papers` 保存分项分数和入选原因，`batches` 提供分组后的粗读输入。将入选列表展开后交给分析入口，Codex 会逐篇处理。
+跨领域探索占比默认 20%。机制词为方向门槛下的候选提供探索入口，按主分类轮换。若候选不足，实际探索席位和入选量可以低于预算。有两个以上探索席位时，`exploration_audit` 可用其中一个席位抽查两套词表均未命中的候选。只剩探索候选时可保留一条合格线索。
+
+输出的 `papers` 保存分项分数和入选原因。展开 `batches` 后交给分析入口，分析入口按批量配置重新划分待分析论文。
 
 ```bash
 jq '[.batches[] | .[]]' ranked.json > papers.json
@@ -33,7 +35,7 @@ jq '[.batches[] | .[]]' ranked.json > papers.json
 
 ## 批次调用
 
-本机需要 Codex CLI 和提供 Responses API 的 WorkBuddy2API 网关。每篇待分析论文启动一次新的 `codex exec --ephemeral`，通过 `http://127.0.0.1:7863/v1/responses` 请求 `cn:deepseek-v4.1-flash`。传给该调用的认证凭据来自 `WB2API_KEY`。下例假设密钥已保存在所示的本机私有文件，也可从已设置该环境变量的终端运行。 [WorkBuddy2API 的 Codex 接入文档](https://github.com/yreidev/workbuddy2api-panel#codex)
+本机需要 Codex CLI 和提供 Responses API 的 WorkBuddy2API 网关。每批启动一次新的 `codex exec --ephemeral`，通过 `http://127.0.0.1:7863/v1/responses` 请求 `cn:deepseek-v4.1-flash`。传给该调用的认证凭据来自 `WB2API_KEY`。下例假设密钥已保存在所示的本机私有文件，也可从已设置该环境变量的终端运行。 [WorkBuddy2API 的 Codex 接入文档](https://github.com/yreidev/workbuddy2api-panel#codex)
 
 ```bash
 python3 -m venv .venv
@@ -58,8 +60,8 @@ set +a
 ]
 ```
 
-`run` 按输入顺序串行处理。每次只给 Codex 一篇论文，校验输出的结构与论文 ID，通过后立即写入 SQLite。默认 Schema 还核对每条引文能否在标题、摘要或方法段逐字定位。在同一数据库中重新提交相同输入即可续跑。缓存键包含论文版本、内容和分析配置。实验时期的 SQLite 记录仍可通过 `history` 查看。
+`run` 按输入顺序分批串行处理，默认每批最多 50 篇，可用 `--batch-size` 调整。每次返回后，逐篇校验结构、论文 ID 和默认 Schema 中的原文引句，把有效结果写入 SQLite。主批结束后，失败或遗漏的论文逐篇补跑一次，每次使用新会话。遇到限流、模型错配、缺少凭据或 Codex 无法启动时暂停。重新提交相同输入即可续跑并复用已保存的结果，包括同版本、内容、任务和 Schema 的 T07 结果。
 
-标准输出包含逐篇结果、调用编号、待处理论文和覆盖率。`attempts` 显示本次的会话编号、用量和校验状态。全部完成时退出码为 0，仍有待处理论文时为 1，输入或本地存储错误时为 2。默认数据库为 `data/batches.sqlite3`，可用 `--database` 指定。
+标准输出包含逐篇结果、调用编号、待处理论文和覆盖率。`attempts` 显示本次的会话编号、用量、耗时和校验状态，`history` 可查看 SQLite 中的历史调用。补跑后全部完成时退出码为 0，仍有待处理论文时为 1，输入或本地存储错误时为 2。默认数据库为 `data/batches.sqlite3`，可用 `--database` 指定。
 
-Python 入口为 `scholarradar.batch.run_batch`。用 `--task-file` 与 `--schema-file` 指定可信的任务和逐篇 Schema。自定义 Schema 的根为对象，定义需内联。`--timeout` 按篇计时。测试命令为 `python3 -m unittest discover -s tests -v`。
+Python 入口为 `scholarradar.batch.run_batch`，批量参数为 `batch_size`。用 `--task-file` 与 `--schema-file` 指定可信的任务和逐篇 Schema。自定义 Schema 的根为对象，定义需内联。`--timeout` 按会话计时，默认 300 秒。测试命令为 `python3 -m unittest discover -s tests -v`。

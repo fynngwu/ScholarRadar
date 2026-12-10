@@ -35,24 +35,42 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(
             [[entry["paper_id"] for entry in json.loads(call.kwargs["input"])["papers"]]
              for call in codex.call_args_list],
-            [["A"], ["B"], ["B"]],
+            [["A", "B"], ["B"], ["B"]],
         )
         self.assertEqual(len({call.kwargs["cwd"] for call in codex.call_args_list}), 3)
         self.assertTrue(all("--ephemeral" in call.args[0] for call in codex.call_args_list))
         sent = json.loads(codex.call_args.kwargs["input"])
         self.assertEqual([entry["paper_id"] for entry in sent["papers"]], ["B"])
         attempts = read_attempts(self.database)
-        self.assertEqual([record["status"] for record in attempts], ["complete", "failed", "complete"])
+        self.assertEqual([record["status"] for record in attempts], ["partial", "failed", "complete"])
+        self.assertEqual([record["phase"] for record in attempts], ["batch", "retry", "retry"])
+        self.assertEqual(attempts[0]["errors"], [{"code": "missing_paper", "paper_id": "B"}])
         self.assertEqual(attempts[0]["usage"]["cached_input_tokens"], 2)
         self.assertEqual(attempts[0]["usage"]["input_tokens"], 10)
         self.assertEqual(attempts[0]["usage"]["output_tokens"], 4)
 
 
+    def test_default_batch_size_splits_51_papers_into_distinct_serial_sessions(self):
+        papers = [Paper(str(index), "1", "Title", "Abstract") for index in range(51)]
+
+        def reply_to_sent_papers(*args, input, **options):
+            return completed([paper["paper_id"] for paper in reversed(json.loads(input)["papers"])])
+
+        with patch("scholarradar.batch.subprocess.run", side_effect=reply_to_sent_papers) as codex:
+            report = run_batch(papers, self.database)
+            repeated = run_batch(papers, self.database, batch_size=2)
+        self.assertEqual([attempt["requested_count"] for attempt in report["attempts"]], [50, 1])
+        self.assertEqual([row["paper_id"] for row in report["papers"]], [paper.paper_id for paper in papers])
+        self.assertEqual(report["coverage"], 1)
+        self.assertFalse(repeated["attempts"])
+        self.assertEqual(codex.call_count, 2)
+        self.assertNotEqual(codex.call_args_list[0].kwargs["cwd"], codex.call_args_list[1].kwargs["cwd"])
+
     def test_duplicate_unknown_and_invalid_results_do_not_fill_missing_papers(self):
         invalid = result_for("A")
         invalid["result"]["summary"] = 1
         for rows, error in (
-            ([result_for("A"), result_for("A")], "invalid_result_count"),
+            ([result_for("A"), result_for("A")], "duplicate_paper"),
             ([result_for("invented")], "unexpected_paper_id"),
             ([invalid], "invalid_paper_result"),
         ):
@@ -78,13 +96,15 @@ class BatchTests(unittest.TestCase):
         forged = result_for("B")
         forged["result"]["evidence"] = ["This quote is absent."]
         with patch("scholarradar.batch.subprocess.run", side_effect=[
-            completed(["A"]), reply([invalid]), reply([forged]),
+            reply([result_for("A"), invalid]), reply([forged]), completed(["B"]),
         ]):
             report = run_batch(self.papers, self.database)
             resumed = run_batch(self.papers, self.database)
         self.assertEqual(report["pending_paper_ids"], ["B"])
+        self.assertEqual(report["attempts"][0]["errors"], [{"code": "unstorable_paper_result", "paper_id": "B"}])
+        self.assertEqual(report["attempt"]["errors"], [{"code": "unverified_quote", "paper_id": "B"}])
         self.assertEqual(resumed["papers"][0]["call_id"], 1)
-        self.assertEqual(resumed["attempt"]["errors"], [{"code": "unverified_quote", "paper_id": "B"}])
+        self.assertEqual(resumed["coverage"], 1)
 
     def test_invalid_json_timeout_and_rate_limit_remain_pending(self):
         bad_json = event_stream(
@@ -101,7 +121,7 @@ class BatchTests(unittest.TestCase):
         ]
         for response, code in cases:
             with self.subTest(code=code), patch("scholarradar.batch.subprocess.run", side_effect=[
-                response
+                response, response,
             ]):
                 report = run_batch(self.papers[:1], self.database)
                 self.assertEqual(report["completed_count"], 0)
@@ -109,8 +129,8 @@ class BatchTests(unittest.TestCase):
                 self.assertIsNotNone(report["attempt"]["elapsed_seconds"])
         attempts = read_attempts(self.database)
         self.assertEqual(attempts[0]["usage"]["output_tokens"], 3)
-        self.assertIsNone(attempts[1]["usage"]["cached_input_tokens"])
-        self.assertEqual(attempts[2]["quota_status"], "rate_limited")
+        self.assertIsNone(attempts[-2]["usage"]["cached_input_tokens"])
+        self.assertEqual(attempts[-1]["quota_status"], "rate_limited")
 
     def test_tool_event_or_model_mismatch_discards_otherwise_valid_output(self):
         for report_event, expected in (
@@ -119,9 +139,7 @@ class BatchTests(unittest.TestCase):
             ({"type": "turn.started", "model": "another-model"}, "model_mismatch"),
         ):
             with self.subTest(expected=expected), patch(
-                "scholarradar.batch.subprocess.run", side_effect=[
-                    reply([result_for("A")], report_event), completed([]),
-                ],
+                "scholarradar.batch.subprocess.run", return_value=reply([result_for("A")], report_event),
             ):
                 report = run_batch(self.papers, self.database)
                 self.assertEqual(report["pending_paper_ids"], ["A", "B"])
@@ -132,8 +150,7 @@ class BatchTests(unittest.TestCase):
             "type": "error", "message": "Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed.",
         }}
         with patch("scholarradar.batch.subprocess.run", side_effect=[
-            reply([result_for("A")], disabled_notice, {"type": "turn.started", "model": MODEL}),
-            reply([result_for("B")], disabled_notice, {"type": "turn.started", "model": MODEL.removeprefix("cn:")}),
+            reply([result_for("A"), result_for("B")], disabled_notice, {"type": "turn.started", "model": MODEL}),
         ]):
             report = run_batch(self.papers, self.database)
         self.assertEqual(report["coverage"], 1)
@@ -194,7 +211,7 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(read_attempts(self.database)[1]["status"], "running")
             report = run_batch(self.papers, self.database)
         self.assertEqual([attempt["status"] for attempt in read_attempts(self.database)],
-                         ["complete", "interrupted", "complete"])
+                         ["partial", "interrupted", "complete"])
         self.assertEqual([paper["call_id"] for paper in report["papers"]], [1, 3])
         self.assertEqual([row["paper_id"] for row in json.loads(codex.call_args.kwargs["input"])["papers"]], ["B"])
 
@@ -208,7 +225,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual([record["papers"][0]["call_id"] for record in (first, revision, other_task)],
                          [1, 2, 3])
 
-    def test_cli_reports_nonzero_and_keeps_structured_output_for_partial_batch(self):
+    def test_cli_exit_code_reflects_final_coverage_after_retries(self):
         from contextlib import redirect_stdout
         from io import StringIO
         from scholarradar.batch import main
@@ -216,11 +233,18 @@ class BatchTests(unittest.TestCase):
         paper_path = self.database.with_name("input.json")
         paper_path.write_text(json.dumps([vars(paper) for paper in self.papers]))
         output = StringIO()
-        with patch.object(sys, "argv", ["batch", "run", str(paper_path), "--database", str(self.database)]), \
-                patch("scholarradar.batch.subprocess.run", side_effect=[completed(["A"]), completed([])]), \
+        argv = ["batch", "run", str(paper_path), "--database", str(self.database), "--batch-size", "1"]
+        with patch.object(sys, "argv", argv), \
+                patch("scholarradar.batch.subprocess.run", side_effect=[completed(["A"]), completed([]), completed([])]), \
                 redirect_stdout(output):
             self.assertEqual(main(), 1)
         self.assertEqual(json.loads(output.getvalue())["pending_paper_ids"], ["B"])
+        output = StringIO()
+        with patch.object(sys, "argv", argv), \
+                patch("scholarradar.batch.subprocess.run", return_value=completed(["B"])), \
+                redirect_stdout(output):
+            self.assertEqual(main(), 0)
+        self.assertEqual(json.loads(output.getvalue())["coverage"], 1)
 
 
 def event_stream(*events):

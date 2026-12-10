@@ -234,8 +234,8 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
     fraction = config["exploration_fraction"]
     floor = config["minimum_relevance"]
     weights = config.get("weights", T05_WEIGHTS)
-    if type(budget) is not int or not 1 <= budget <= 100:
-        raise ValueError("Daily budget must be an integer between 1 and 100")
+    if type(budget) is not int or not 1 <= budget <= 200:
+        raise ValueError("Daily budget must be an integer between 1 and 200")
     if not 0 <= fraction <= 0.5 or not 0 <= floor <= 1:
         raise ValueError("Invalid exploration fraction or relevance threshold")
     if (not isinstance(weights, dict) or weights.keys() != T05_WEIGHTS.keys()

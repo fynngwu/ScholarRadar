@@ -97,14 +97,24 @@ class PrefilterTests(TestCase):
         self.assertTrue(all(not row["institutions"] for row in explore))
 
     def test_batches_have_50_cap_and_keep_latest_version(self):
-        papers = [candidate(i) for i in range(1, 102)]
-        report = rank([*papers, {**papers[0], "version": "2"}], self.config, budget=100)
-        self.assertEqual(report["candidates"], 101)
-        self.assertEqual(report["exploration"], 20)
-        self.assertEqual([len(batch) for batch in report["batches"]], [50, 50])
+        papers = [candidate(i) for i in range(1, 202)]
+        report = rank([*papers, {**papers[0], "version": "2"}], self.config)
+        self.assertEqual(report["candidates"], 201)
+        self.assertEqual(report["daily_budget"], 200)
+        self.assertEqual(report["exploration"], 40)
+        self.assertEqual([len(batch) for batch in report["batches"]], [50] * 4)
         self.assertEqual(report["batches"][0][0]["version"], "2")
         reasons = {row["paper_id"]: row["selection"] for row in report["papers"]}
         for batch in report["batches"]:
             self.assertEqual(sum(reasons[p["paper_id"]] == "exploration" for p in batch), 10)
             self.assertTrue(all(Paper(**paper).abstract for paper in batch))
         self.assertEqual(rank([], self.config)["batches"], [])
+
+    def test_default_profile_favors_mature_solver_speedups_over_tuning(self):
+        config = json.loads(CONFIG.read_text())
+        tuning = candidate(1, "Hyperparameter tuning for automated algorithm design", "cs.AI")
+        solver = candidate(2, "CPU–GPU candidate pruning for LKH", "cs.AI")
+        best, other = rank([tuning, solver], config)["papers"]
+        self.assertEqual(best["paper_id"], solver["paper_id"])
+        self.assertIn("solver acceleration", best["matched_topics"])
+        self.assertGreater(best["relevance"], other["relevance"])

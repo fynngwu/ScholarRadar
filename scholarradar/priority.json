@@ -1,11 +1,11 @@
 {
-  "daily_budget": 50,
+  "daily_budget": 200,
   "exploration_fraction": 0.20,
   "exploration_audit": true,
   "minimum_relevance": 0.35,
   "weights": {"relevance": 0.55, "history": 0.15, "institution": 0.30},
-  "preferred_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET"],
-  "daily_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET", "stat.ME", "astro-ph.IM", "econ.EM", "eess.SP"],
+  "preferred_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET", "math.CO", "math.NA", "cs.CL", "cs.RO", "eess.SY"],
+  "daily_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET", "math.CO", "math.NA", "cs.CL", "cs.RO", "eess.SY", "stat.ME", "astro-ph.IM", "econ.EM", "eess.SP"],
   "exploration_mechanisms": {
     "structured decomposition": ["problem decomposition", "domain decomposition", "low rank approximation", "low rank decomposition", "operator splitting", "divide and conquer", "hierarchical decomposition"],
     "cheap screening and staged refinement": ["coarse to fine", "multi fidelity", "importance sampling", "early stopping", "branch and bound", "active set", "candidate pruning", "screening rule"],
@@ -18,10 +18,14 @@
     "routing": ["traveling salesman", "travelling salesman", "vehicle routing", "capacitated vehicle routing", "TSP", "CVRP", "carpooling", "ridesharing", "ride sharing", "dial a ride", "Lin Kernighan", "LKH", "EAX"],
     "heuristic search": ["local search", "metaheuristic", "ant colony optimization", "large neighborhood search", "evolutionary algorithm", "exact tree search", "simulated annealing"],
     "combinatorial optimization": ["combinatorial optimization", "integer programming", "spanning tree", "maximum flow", "set cover", "quadratic assignment", "independent set", "facility location", "k center"],
-    "solver configuration": ["algorithm configuration", "algorithm selection", "hyperparameter optimization", "hyperparameter tuning", "Bayesian optimization", "successive halving", "algorithm discovery", "solver autotuning"],
-    "parallel computing": ["parallel computing", "parallel search", "high performance computing", "parallel algorithms", "GPU acceleration", "heterogeneous computing", "GPU", "accelerator"],
+    "automated algorithm design": ["automated algorithm design", "automatic algorithm design", "algorithm configuration", "algorithm selection", "algorithm discovery", "heuristic discovery", "solver autotuning"],
+    "established solvers": ["Lin Kernighan Helsgaun", "LKH", "EAX", "HGS CVRP", "Concorde solver", "Gurobi", "CPLEX", "SCIP solver", "OR Tools"],
+    "solver acceleration": ["candidate pruning", "incremental evaluation", "incremental updates", "lower bound tightening", "batched neighborhood evaluation", "parallel branch and bound"],
+    "parallel computing": ["parallel computing", "parallel search", "high performance computing", "parallel algorithms", "GPU acceleration", "heterogeneous computing", "GPU", "accelerator", "CPU GPU", "GPU offloading"],
     "physical design": ["printed circuit board", "PCB routing", "placement and routing", "physical design"],
-    "systems": ["data structure", "data structures", "compiler optimization", "program optimization", "hardware software co design"]
+    "math and data structures": ["data structure", "data structures", "mathematical optimization", "numerical linear algebra", "graph algorithms", "discrete mathematics", "compiler optimization", "program optimization", "hardware software co design"],
+    "large language model training": ["large language model training", "LLM training", "distributed training", "pretraining language models", "language model pretraining", "mixture of experts training"],
+    "robotics and control": ["robotics", "robot control", "robot manipulation", "motion planning", "model predictive control", "optimal control", "control theory"]
   },
   "institutions": [
     {"name": "Massachusetts Institute of Technology", "ror": "https://ror.org/042nb2s44", "aliases": ["MIT CSAIL"], "priority": 0.85},
