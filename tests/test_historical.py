@@ -1,0 +1,105 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from scholarradar.batch import completed_paper_ids
+from scholarradar.historical import select_historical
+from scholarradar.pipeline import read_history, run_day
+from scholarradar.prefilter import CONFIG
+from test_batch import completed
+
+
+def work(work_id, title, text, *, doi=None, refs=(), locations=(), field=None):
+    inverted = {}
+    for position, word in enumerate(text.split()):
+        inverted.setdefault(word, []).append(position)
+    return {"id": f"https://openalex.org/{work_id}", "display_name": title,
+            "doi": f"https://doi.org/{doi}" if doi else None, "locations": list(locations),
+            "primary_topic": {"field": {"display_name": field}},
+            "publication_date": "1964-06-01", "publication_year": 1964, "cited_by_count": 100,
+            "citation_normalized_percentile": {"value": 0.97}, "referenced_works": [
+                f"https://openalex.org/{ref}" for ref in refs], "abstract_inverted_index": inverted}
+
+
+class HistoricalTests(TestCase):
+    def test_openalex_routes_feed_day_plan_and_completed_readings_leave_pool(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        config = json.loads(CONFIG.read_text())
+        config["historical"] = {"quotas": {"classic": 1, "impact": 1, "citation": 2, "transfer": 1},
+                                "classic_dois": {"10.1010/classic": "Foundational routing algorithm"},
+                                "impact_searches": ["routing"],
+                                "transfer_searches": {"imaging": {"terms": ["adaptive mesh refinement"],
+                                                                  "fields": ["Medicine"]}}}
+        config_path = root / "config.json"
+        config_path.write_text(json.dumps(config))
+        frontier = {"paper_id": "2612.00123", "version": "1", "title": "Vehicle routing",
+                    "abstract": "We use local search.", "submitted_at": "2026-12-08T16:00:00Z"}
+        classic = work("W1", "A classic algorithm for vehicle routing", "We optimize vehicle routing.",
+                       doi="10.1010/classic", refs=["W3"])
+        impact = work("W2", "Related advances in combinatorial optimization", "We propose a new local search.")
+        reference = work("W3", "Vehicle routing via branch and bound", "A reference for routing.")
+        citing = work("W4", "Efficient local search for vehicle routing", "We introduce a local search for routing.",
+                      refs=["W1"])
+        transfer = work("W5", "Adaptive mesh refinement for imaging", "We propose adaptive mesh refinement.",
+                        field="Medicine")
+        alias = work("W6", "Vehicle routing with a different title", "We propose combinatorial optimization.",
+                     doi="10.1010/duplicate", locations=[{"landing_page_url": "https://arxiv.org/abs/2612.00123v1"}])
+
+        def openalex(entity, params):
+            self.assertEqual(entity, "works")
+            query = params["filter"].split(",")[0]
+            rows = {"doi:10.1010/classic": [classic], "openalex:W3": [reference], "cites:W1": [citing]}
+            return {"results": rows.get(query, {"routing": [alias, impact], "imaging": [transfer]}.get(
+                params.get("search"), [])), "meta": {"next_cursor": "next"}}
+
+        day = "2026-12-09"
+        snapshot = root / "daily.json"
+        snapshot.write_text(json.dumps({"publication_date": day, "feeds": {}, "papers": [frontier]}))
+        enrichment = root / "openalex.json"
+        enrichment.write_text('{"papers": {}}')
+        database = root / "analysis.sqlite3"
+        with patch("scholarradar.historical.openalex_request", side_effect=OSError("temporary outage")):
+            with self.assertRaisesRegex(OSError, "OpenAlex refresh incomplete"):
+                run_day(root, publication_date=day, daily_file=snapshot, openalex_path=enrichment,
+                        config_path=config_path, plan_only=True)
+        self.assertFalse((root / day / "historical-selection.json").exists())
+        with patch("scholarradar.historical.openalex_request", side_effect=openalex), \
+                patch("scholarradar.batch.subprocess.run") as codex:
+            plan = run_day(root, publication_date=day, daily_file=snapshot, openalex_path=enrichment,
+                           config_path=config_path, plan_only=True)
+            codex.assert_not_called()
+        self.assertFalse(database.exists())
+        historical = plan["historical"]
+        self.assertEqual(plan["frontier_selected"], 1)
+        self.assertEqual(historical["counts"], {"classic": 1, "impact": 1, "citation": 2, "transfer": 1})
+        self.assertEqual(historical["pool_size"], 6)
+        papers = historical["papers"]
+        self.assertNotIn("W6", [paper["work_id"] for paper in papers])
+        trace = {paper["work_id"]: paper["origins"][-1] for paper in papers if paper["selection"] == "citation"}
+        self.assertEqual(trace["W3"], {"lane": "citation", "anchor": "W1", "direction": "reference"})
+        self.assertEqual(trace["W4"], {"lane": "citation", "anchor": "W1", "direction": "citing"})
+        later = "2026-12-10"
+        snapshot.write_text(json.dumps({"publication_date": later, "feeds": {}, "papers": []}))
+        later_plan = run_day(root, publication_date=later, daily_file=snapshot, openalex_path=enrichment,
+                             config_path=config_path, plan_only=True, history_cache_only=True)
+        self.assertEqual(later_plan["historical_selected"], 5)
+        identities = [frontier["paper_id"], *(paper["paper_id"] for paper in papers)]
+        with patch.dict("os.environ", {"WB2API_KEY": "test-key"}), \
+                patch("scholarradar.historical.openalex_request", side_effect=AssertionError("frozen selection")), \
+                patch("scholarradar.batch.subprocess.run", return_value=completed(identities)) as codex:
+            archived = run_day(root, publication_date=day)
+        self.assertEqual(archived["statistics"]["historical_completed"], 5)
+        self.assertEqual(archived["statistics"]["frontier_completed"], 1)
+        self.assertEqual(len(json.loads(codex.call_args.kwargs["input"])["papers"]), 6)
+        self.assertEqual(completed_paper_ids(database), set(identities))
+        with patch("scholarradar.batch.subprocess.run") as codex:
+            later_day = run_day(root, publication_date=later)
+            self.assertEqual(later_day["statistics"]["historical_selected"], 0)
+            codex.assert_not_called()
+        found, = read_history(root, "https://doi.org/10.1010/classic")
+        self.assertEqual(found["reading_status"], "completed")
+        unread = select_historical(root / "historical.sqlite3", config, budget=20, refresh=False,
+                                   completed=completed_paper_ids(database))
+        self.assertEqual(unread["papers"], [])

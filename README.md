@@ -6,7 +6,7 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中发现值得积累�
 
 ## 完整日任务与归档
 
-`run` 串联 arXiv RSS 采集、Atom 和 OpenAlex 元数据补全、本地预筛、DSF 粗读与 Markdown 日报。按 RSS 的 arXiv 发布日归档，首次提交时间单独保留。默认预算每日 50 篇，前沿最多 30 篇，历史配额 20 篇留空。粗读沿用 DSF `low` 和 Codex，批次使用独立会话并串行执行。网关配置见下文。
+`run` 串联 arXiv RSS 采集、Atom 和 OpenAlex 元数据补全、前沿及历史候选筛选、DSF 粗读与 Markdown 日报。按 RSS 的 arXiv 发布日归档，首次提交时间单独保留。默认预算每日 50 篇，前沿最多 30 篇，历史最多 20 篇。粗读沿用 DSF `low` 和 Codex，批次使用独立会话并串行执行。网关配置见下文。
 
 ```bash
 python3 -m scholarradar.pipeline run
@@ -21,6 +21,21 @@ python3 -m scholarradar.pipeline history --paper-id 2612.13129v1
 默认目录 `data/archive/` 可通过子命令前的 `--root` 指定。每个发布日保存 `report.md`、全量候选及逐篇状态 `day.json`，以及采集、元数据和排序检查点。根目录的 `analysis.sqlite3` 按论文版本、输入与分析配置复用逐篇结果。指定同一日期即可续跑，已完成日期重跑直接复用归档。前沿粗读仍有待处理项时退出码为 1，输入、采集或存储错误为 2。`show` 默认返回 JSON。
 
 日报按预筛顺序精选最多五篇。当前规则要求常规入选或命中跨领域机制词，并有粗读给出的机制描述及通过校验的逐字引句。达标数可以为零。归档保留当时生成的 Markdown，以及全量候选、探索入选和未完成状态。
+
+## 历史候选与引用追溯
+
+历史候选从经典原始文献、领域影响力、双向引用追溯及跨领域机制检索四路发现，默认配额为 6、6、4、4。可在每日配置的 `historical.quotas` 中设置 `classic`、`impact`、`citation` 和 `transfer`，各路有空缺时保留空位。可另设 `historical.classic_dois`（DOI 到入选理由的映射）、`impact_searches`（检索词数组）和 `transfer_searches`（每个检索词对应机制短语 `terms` 及 OpenAlex 来源领域 `fields`）。经典目录、默认检索词和评分在 [historical.py](scholarradar/historical.py)。
+
+候选可来自期刊、会议和预印本。领域影响力采用 OpenAlex 按子领域、年代和文献类型归一化的引用百分位，辅以相关性、机制线索、原创性措辞和有上限的累计引用项。每条追溯记录保存种子 OpenAlex ID 和引用方向。先从已有精选或已读论文扩展，冷启动可用经典文献。候选和翻页位置保存在归档根目录的 `historical.sqlite3`，有摘要才进入粗读队列。通过 OpenAlex ID、DOI、可识别的 arXiv ID 和规范化题名排除已完成粗读的文献。
+
+```bash
+python3 -m scholarradar.pipeline discover-history --date 2026-12-10
+python3 -m scholarradar.pipeline discover-history --cache-only
+python3 -m scholarradar.pipeline run --date 2026-12-10 --plan-only
+python3 -m scholarradar.pipeline history --paper-id doi:10.1287/opre.21.2.498
+```
+
+`discover-history` 更新候选池并输出未读候选。日任务也会刷新候选池，`--history-cache-only` 仅使用已存候选。`--plan-only` 保存该日选题检查点并输出前沿与历史配额，全程零 Codex 调用。开始粗读前会再次排除其他日已读的论文，开始后沿用检查点续跑。OpenAlex 刷新失败且配额未满时，可重试或用缓存选题。免密钥使用 OpenAlex 普通分页，设置 `OPENALEX_API_KEY` 后使用游标分页。 [OpenAlex 分页](https://help.openalex.org/api/paging/)
 
 ## arXiv 日刊
 

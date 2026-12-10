@@ -19,6 +19,8 @@ class PipelineTests(TestCase):
 
     def invoke(self, *args):
         output = StringIO()
+        if args[0] == "run":
+            args = (*args, "--history-cache-only")
         with patch("sys.argv", ["pipeline", "--root", str(self.root), *args]), redirect_stdout(output):
             return main(), output.getvalue()
 

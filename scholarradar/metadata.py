@@ -69,15 +69,19 @@ def _groups(values, size=40):
         yield group
 
 
-def _query(entity, key, values, fields):
-    query = urlencode({"filter": f"{key}:{'|'.join(values)}",
-                       "select": fields, "per_page": len(values)})
+def openalex_request(entity, params):
+    query = urlencode(params)
     request = Request(f"https://api.openalex.org/{entity}?{query}",
                       headers={"User-Agent": "ScholarRadar/0.1 (public bibliographic metadata)"})
     if api_key := os.environ.get("OPENALEX_API_KEY"):
         request.add_header("Authorization", f"Bearer {api_key}")
     with urlopen(request, timeout=15) as response:
-        return json.load(response)["results"]
+        return json.load(response)
+
+
+def _query(entity, key, values, fields):
+    return openalex_request(entity, {"filter": f"{key}:{'|'.join(values)}",
+                                     "select": fields, "per_page": len(values)})["results"]
 
 
 def _collect(entity, key, values, fields, errors):

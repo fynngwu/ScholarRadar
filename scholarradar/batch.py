@@ -536,6 +536,19 @@ def read_attempts(database: Path) -> list[dict]:
     return attempts
 
 
+def completed_paper_ids(database: Path) -> set[str]:
+    """Read identities whose results committed, including interrupted daily runs."""
+    if not database.is_file():
+        return set()
+    with closing(sqlite3.connect(database)) as store:
+        return {paper_id for paper_id, in store.execute("""
+            SELECT DISTINCT json_extract(paper.value, '$.paper_id')
+            FROM paper_results AS result JOIN batch_calls AS batch ON result.call_id = batch.id,
+                 json_each(batch.requested) AS paper
+            WHERE json_extract(paper.value, '$.cache_key') = result.cache_key
+        """)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
