@@ -230,12 +230,24 @@ def _select(rows, eligible, limit, floor, fraction, seed, *, mechanism_based, au
 def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
     if not isinstance(papers, list):
         raise ValueError("Expected a JSON array of papers or an arXiv Atom feed")
-    budget = config["daily_budget"] if budget is None else budget
+    daily_budget = config["daily_budget"]
+    split_budget = "frontier_budget" in config or "historical_budget" in config
+    if split_budget:
+        frontier = config.get("frontier_budget")
+        historical = config.get("historical_budget")
+        if (any(type(value) is not int or value < 0 for value in (daily_budget, frontier, historical))
+                or frontier + historical != daily_budget):
+            raise ValueError("Frontier and historical budgets must be nonnegative integers that sum to the daily budget")
+        budget = frontier if budget is None else budget
+        if type(budget) is not int or not 0 <= budget <= daily_budget:
+            raise ValueError(f"Frontier budget must be an integer between 0 and {daily_budget}")
+    else:
+        budget = daily_budget if budget is None else budget
+        if type(budget) is not int or not 1 <= budget <= 200:
+            raise ValueError("Daily budget must be an integer between 1 and 200")
     fraction = config["exploration_fraction"]
     floor = config["minimum_relevance"]
     weights = config.get("weights", T05_WEIGHTS)
-    if type(budget) is not int or not 1 <= budget <= 200:
-        raise ValueError("Daily budget must be an integer between 1 and 200")
     if not 0 <= fraction <= 0.5 or not 0 <= floor <= 1:
         raise ValueError("Invalid exploration fraction or relevance threshold")
     if (not isinstance(weights, dict) or weights.keys() != T05_WEIGHTS.keys()
@@ -277,6 +289,8 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
 
     return {
         "candidates": len(rows), "eligible": len(eligible), "daily_budget": budget,
+        **({"reading_budget": {"total": daily_budget, "frontier": budget, "historical": daily_budget - budget}}
+           if split_budget else {}),
         "exploration_slots": slots, "selected": total, "exploration": len(explore), "seed": seed,
         **({"weights": weights} if "weights" in config else {}),
         "papers": rows,
@@ -288,7 +302,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("papers", type=Path, help="Daily batch JSON, candidate JSON array or arXiv Atom XML")
     parser.add_argument("--config", type=Path, default=CONFIG)
-    parser.add_argument("--budget", type=int)
+    parser.add_argument("--budget", type=int, help="Override the frontier allocation for this run")
     parser.add_argument("--seed", default="scholarradar", help="Use a date or a batch identifier for replay")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--metadata", type=Path, help="Read a saved OpenAlex metadata snapshot")

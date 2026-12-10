@@ -58,7 +58,7 @@ def main():
     args = parser.parse_args()
     metadata = read(HERE / "metadata.json")
     config = read(CONFIG)
-    for key in ("weights", "exploration_mechanisms"):
+    for key in ("weights", "exploration_mechanisms", "frontier_budget", "historical_budget"):
         config.pop(key, None)
     corpus = []
     for paper in read(args.corpus):

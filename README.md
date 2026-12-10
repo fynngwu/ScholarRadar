@@ -1,8 +1,8 @@
 # ScholarRadar
 
-ScholarRadar 是面向个人研究者的本地 arXiv 论文推荐与科研思想库项目。摘要粗读由 Codex 驱动 DeepSeek 4.1 Flash（DSF），用于筛出值得深入核验的论文和可迁移机制。
+ScholarRadar 帮助个人研究者从前沿和历史论文中发现值得积累的数学与算法机制。当前的前沿摘要粗读由 Codex 驱动 DeepSeek 4.1 Flash（DSF），为后续全文核验和科研思想归纳提供线索。
 
-真实日刊与模型实测见 [项目进度](PROGRESS.md)、[12 月 9 日科研日报](experiments/t06/report-2026-12-09.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
+真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T09 低成本粗读验证](experiments/t09/README.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
 
 ## arXiv 日刊
 
@@ -23,7 +23,7 @@ python3 -m scholarradar.prefilter candidates.json --seed 2026-12-09 > ranked.jso
 
 如需用公开 OpenAlex 数据补全，可传 `--fetch-openalex openalex.json` 保存新快照。复跑用 `--metadata openalex.json`。单次查询包含最多 40 个 DOI 或作者 ID。免密钥请求受 OpenAlex 限额约束，有免费 API 密钥时可通过 `OPENALEX_API_KEY` 提供。缓存缺项仍可评分。 [OpenAlex 鉴权](https://help.openalex.org/api/authentication/)
 
-每日摘要粗读预算默认 200 篇，`--budget` 可调低。研究相关性、机构和作者履历的默认权重分别为 55%、30%、15%。机构采用软加权，常规名单的门槛由方向分决定。方向涵盖 TSP/CVRP、自动算法设计、GPU 并行计算、组合优化、PCB 布局布线、数学与数据结构、大模型训练、机器人与控制。预筛词表偏向成熟求解器、加速机制与 CPU/GPU 协同计算，常规超参数微调词不再单独计为研究方向。可复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。
+每日粗读预算默认 50 篇，分配给前沿论文 30 篇、历史论文 20 篇。当前入口执行前沿预筛，`--budget` 可在 0 至总预算之间调整本次前沿配额，`reading_budget` 给出分配。入选量可低于配额，历史论文筛选留待后续任务。研究相关性、机构和作者履历的默认权重分别为 55%、30%、15%，机构采用软加权，常规名单的门槛由方向分决定。方向涵盖 TSP/CVRP、自动算法设计、GPU 并行计算、组合优化、PCB 布局布线、数学与数据结构、大模型训练、机器人与控制。可复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。
 
 跨领域探索占比默认 20%。机制词为方向门槛下的候选提供探索入口，按主分类轮换。若候选不足，实际探索席位和入选量可以低于预算。有两个以上探索席位时，`exploration_audit` 可用其中一个席位抽查两套词表均未命中的候选。只剩探索候选时可保留一条合格线索。
 
@@ -60,8 +60,8 @@ set +a
 ]
 ```
 
-`run` 按输入顺序分批串行处理，默认每批最多 50 篇，可用 `--batch-size` 调整。每次返回后，逐篇校验结构、论文 ID 和默认 Schema 中的原文引句，把有效结果写入 SQLite。主批结束后，失败或遗漏的论文逐篇补跑一次，每次使用新会话。遇到限流、模型错配、缺少凭据或 Codex 无法启动时暂停。重新提交相同输入即可续跑并复用已保存的结果，包括同版本、内容、任务和 Schema 的 T07 结果。
+`run` 按输入顺序分批串行处理，每批最多 50 篇，可用 `--batch-size` 调小。默认向 DSF 请求 `low` 推理，每篇输出一句核心贡献、一个有据可查的机制、至多一个局限和一条逐字引句。证据不足时保留空值。每次返回后，逐篇校验结构、论文 ID 和默认 Schema 中的原文引句，把有效结果写入 SQLite。主批结束后，失败或遗漏的论文逐篇补跑一次，每次使用新会话。遇到限流、模型错配、缺少凭据或 Codex 无法启动时暂停。续跑复用同版本、内容、任务、Schema 和推理配置的结果，旧配置的记录可用 `history` 查询。
 
 标准输出包含逐篇结果、调用编号、待处理论文和覆盖率。`attempts` 显示本次的会话编号、用量、耗时和校验状态，`history` 可查看 SQLite 中的历史调用。补跑后全部完成时退出码为 0，仍有待处理论文时为 1，输入或本地存储错误时为 2。默认数据库为 `data/batches.sqlite3`，可用 `--database` 指定。
 
-Python 入口为 `scholarradar.batch.run_batch`，批量参数为 `batch_size`。用 `--task-file` 与 `--schema-file` 指定可信的任务和逐篇 Schema。自定义 Schema 的根为对象，定义需内联。`--timeout` 按会话计时，默认 300 秒。测试命令为 `python3 -m unittest discover -s tests -v`。
+Python 入口为 `scholarradar.batch.run_batch`，批量参数为 `batch_size`。用 `--task-file` 与 `--schema-file` 指定可信的任务和逐篇 Schema。自定义 Schema 的根为对象，定义需内联。`--timeout` 按会话计时，默认 600 秒。测试命令为 `python3 -m unittest discover -s tests -v`。

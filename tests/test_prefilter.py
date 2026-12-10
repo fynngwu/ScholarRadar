@@ -96,18 +96,26 @@ class PrefilterTests(TestCase):
         explore = [row for row in result["papers"] if row["selection"] == "exploration"]
         self.assertTrue(all(not row["institutions"] for row in explore))
 
-    def test_batches_have_50_cap_and_keep_latest_version(self):
+    def test_default_frontier_allocation_is_flexible_and_keeps_latest_version(self):
         papers = [candidate(i) for i in range(1, 202)]
-        report = rank([*papers, {**papers[0], "version": "2"}], self.config)
+        source = [*papers, {**papers[0], "version": "2"}]
+        report = rank(source, self.config)
         self.assertEqual(report["candidates"], 201)
-        self.assertEqual(report["daily_budget"], 200)
-        self.assertEqual(report["exploration"], 40)
-        self.assertEqual([len(batch) for batch in report["batches"]], [50] * 4)
+        self.assertEqual(report["daily_budget"], 30)
+        self.assertEqual(report["reading_budget"], {"total": 50, "frontier": 30, "historical": 20})
+        self.assertEqual(report["exploration"], 6)
+        self.assertEqual([len(batch) for batch in report["batches"]], [30])
         self.assertEqual(report["batches"][0][0]["version"], "2")
         reasons = {row["paper_id"]: row["selection"] for row in report["papers"]}
         for batch in report["batches"]:
-            self.assertEqual(sum(reasons[p["paper_id"]] == "exploration" for p in batch), 10)
+            self.assertEqual(sum(reasons[p["paper_id"]] == "exploration" for p in batch), 6)
             self.assertTrue(all(Paper(**paper).abstract for paper in batch))
+        full = rank(source, self.config, budget=50)
+        self.assertEqual(full["reading_budget"], {"total": 50, "frontier": 50, "historical": 0})
+        self.assertEqual([len(batch) for batch in full["batches"]], [50])
+        self.assertEqual(rank(source, self.config, budget=0)["batches"], [])
+        with self.assertRaisesRegex(ValueError, "between 0 and 50"):
+            rank(source, self.config, budget=51)
         self.assertEqual(rank([], self.config)["batches"], [])
 
     def test_default_profile_favors_mature_solver_speedups_over_tuning(self):

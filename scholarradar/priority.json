@@ -1,5 +1,7 @@
 {
-  "daily_budget": 200,
+  "daily_budget": 50,
+  "frontier_budget": 30,
+  "historical_budget": 20,
   "exploration_fraction": 0.20,
   "exploration_audit": true,
   "minimum_relevance": 0.35,

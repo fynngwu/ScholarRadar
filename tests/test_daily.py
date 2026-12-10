@@ -99,9 +99,9 @@ class DailyTests(TestCase):
 
     def test_new_policy_retains_batch_limit_with_underfilled_exploration(self):
         papers = [candidate(i, "Vehicle routing.") for i in range(1, 102)]
-        ranked = rank(papers, self.config, budget=100)
+        ranked = rank(papers, self.config, budget=50)
         self.assertEqual(ranked["exploration"], 0)
-        self.assertEqual([len(batch) for batch in ranked["batches"]], [50, 50])
+        self.assertEqual([len(batch) for batch in ranked["batches"]], [50])
 
     def test_audit_reuses_one_seat_for_a_paper_outside_both_vocabularies(self):
         papers = [candidate(i, "Vehicle routing.") for i in range(1, 9)]

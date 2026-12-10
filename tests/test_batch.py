@@ -65,6 +65,8 @@ class BatchTests(unittest.TestCase):
         self.assertFalse(repeated["attempts"])
         self.assertEqual(codex.call_count, 2)
         self.assertNotEqual(codex.call_args_list[0].kwargs["cwd"], codex.call_args_list[1].kwargs["cwd"])
+        with self.assertRaisesRegex(ValueError, "between 1 and 50"):
+            run_batch(papers, self.database, batch_size=51)
 
     def test_duplicate_unknown_and_invalid_results_do_not_fill_missing_papers(self):
         invalid = result_for("A")
@@ -188,6 +190,7 @@ class BatchTests(unittest.TestCase):
         self.assertIn("read-only", args[0])
         self.assertIn('--ephemeral', args[0])
         self.assertIn(MODEL, args[0])
+        self.assertIn('model_reasoning_effort="low"', args[0])
         self.assertIn('model_providers.wb2api.wire_api="responses"', args[0])
         self.assertIn('model_providers.wb2api.env_key="WB2API_KEY"', args[0])
         self.assertNotIn("test-gateway-key", args[0])
