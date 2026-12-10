@@ -4,6 +4,24 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中发现值得积累�
 
 真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T09 低成本粗读验证](experiments/t09/README.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
 
+## 完整日任务与归档
+
+`run` 串联 arXiv RSS 采集、Atom 和 OpenAlex 元数据补全、本地预筛、DSF 粗读与 Markdown 日报。按 RSS 的 arXiv 发布日归档，首次提交时间单独保留。默认预算每日 50 篇，前沿最多 30 篇，历史配额 20 篇留空。粗读沿用 DSF `low` 和 Codex，批次使用独立会话并串行执行。网关配置见下文。
+
+```bash
+python3 -m scholarradar.pipeline run
+python3 -m scholarradar.pipeline run --date 2026-12-09
+python3 -m scholarradar.pipeline show 2026-12-09 --markdown
+python3 -m scholarradar.pipeline history
+python3 -m scholarradar.pipeline history --paper-id 2612.13129v1
+```
+
+新日期从当前 RSS 批次采集。较早日期可用 `run --date YYYY-MM-DD --daily-file daily.json` 导入保存的 `scholarradar.daily` JSON，也可用 `--rss-dir` 重放对应的 XML。指定日期必须与输入的发布日一致。`--openalex` 可导入保存的补全结果。`--config` 在首次保存该日采集结果时生效，`--batch-size` 和 `--timeout` 可在续跑时调整。
+
+默认目录 `data/archive/` 可通过子命令前的 `--root` 指定。每个发布日保存 `report.md`、全量候选及逐篇状态 `day.json`，以及采集、元数据和排序检查点。根目录的 `analysis.sqlite3` 按论文版本、输入与分析配置复用逐篇结果。指定同一日期即可续跑，已完成日期重跑直接复用归档。前沿粗读仍有待处理项时退出码为 1，输入、采集或存储错误为 2。`show` 默认返回 JSON。
+
+日报按预筛顺序精选最多五篇。当前规则要求常规入选或命中跨领域机制词，并有粗读给出的机制描述及通过校验的逐字引句。达标数可以为零。归档保留当时生成的 Markdown，以及全量候选、探索入选和未完成状态。
+
 ## arXiv 日刊
 
 按配置的主分类读取 arXiv RSS 最新发布批次，要求各分刊日期一致，逐个计数首发、交叉列出和替换。输出中 `papers` 包含首次发布的候选论文，保留 RSS 批次日期、主分类和 v1。加 `--atom` 可补首次提交时间与 Atom 能提供的作者机构署名。用 `--date YYYY-MM-DD` 可指定预期的 arXiv 日刊日期，源已轮换时命令会报告日期不符。用 `--rss-dir` 和 `--atom-dir` 可重放已保存的 XML。

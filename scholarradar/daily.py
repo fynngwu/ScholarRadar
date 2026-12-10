@@ -111,6 +111,12 @@ def add_atom(papers, sources):
                 paper["authors"] = entry["authors"]
 
 
+def require_submission_dates(papers):
+    missing = [paper["paper_id"] for paper in papers if not paper.get("submitted_at")]
+    if missing:
+        raise ValueError(f"Atom lacks submission dates for {len(missing)} papers ({missing[0]} etc.)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=CONFIG)
@@ -130,9 +136,7 @@ def main():
         elif args.atom_dir:
             add_atom(batch["papers"], (path.read_bytes() for path in sorted(args.atom_dir.glob("atom-*.xml"))))
         if args.atom or args.atom_dir:
-            missing = [paper["paper_id"] for paper in batch["papers"] if not paper["submitted_at"]]
-            if missing:
-                raise ValueError(f"Atom lacks submission dates for {len(missing)} papers ({missing[0]} etc.)")
+            require_submission_dates(batch["papers"])
         print(json.dumps(batch, indent=2, ensure_ascii=False))
     except (OSError, ValueError, KeyError, ET.ParseError) as error:
         parser.exit(2, f"arXiv daily feed error: {error}\n")
