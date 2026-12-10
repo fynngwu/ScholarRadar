@@ -1,6 +1,6 @@
 # ScholarRadar 路线图
 
-ScholarRadar 后续用 Scholar Inbox 的内容推荐方法筛选前沿和历史论文。arXiv 采集、OpenAlex 元数据和引用追溯继续提供候选。摘要粗读放在筛选之后，由单独的任务和预算控制。 [Scholar Inbox 原论文](https://arxiv.org/html/2504.08385v1)
+V1.0 已把 arXiv、OpenAlex、Codex 论文阅读、科研知识库和个性化推荐接入本机工作台。后续将跟踪完整发布批次的质量与实际 Credit，并扩展偏好模型的离线评估、主动学习和排序解释。 [V1.0 交接](HANDOFF.md) · [Scholar Inbox 原论文](https://arxiv.org/html/2504.08385v1)
 
 ## T09.2 论文向量表示（已完成）
 

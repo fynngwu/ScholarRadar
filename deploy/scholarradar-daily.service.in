@@ -1,0 +1,13 @@
+# Managed by ScholarRadar deploy/install.py
+[Unit]
+Description=ScholarRadar daily arXiv and knowledge pipeline
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+Environment=@PATH_ENV@
+Environment=@HF_CACHE_ENV@
+EnvironmentFile=-%E/environment.d/90-scholarradar.conf
+ExecStart=@PYTHON@ -m scholarradar.automation
+TimeoutStartSec=3h
+UMask=0077

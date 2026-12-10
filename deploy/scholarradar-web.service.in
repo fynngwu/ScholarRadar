@@ -1,0 +1,17 @@
+# Managed by ScholarRadar deploy/install.py
+[Unit]
+Description=ScholarRadar local Web service
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+Environment=@PATH_ENV@
+Environment=@HF_CACHE_ENV@
+EnvironmentFile=-%E/environment.d/90-scholarradar.conf
+ExecStart=@PYTHON@ -m uvicorn scholarradar.web:app --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+
+[Install]
+WantedBy=default.target

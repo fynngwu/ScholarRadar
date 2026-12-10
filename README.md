@@ -1,6 +1,16 @@
 # ScholarRadar
 
-ScholarRadar 帮助个人研究者从前沿和历史论文中发现值得积累的数学与算法机制。当前的前沿摘要粗读由 Codex 驱动 DeepSeek 4.1 Flash（DSF），为后续全文核验和科研思想归纳提供线索。
+ScholarRadar 帮助个人研究者从前沿和历史论文中积累可复用的数学与算法思想，并为组合优化和求解器研究提出可检验的假设。网站提供日报、历史归档、论文检索、知识库、科研灵感、个性化推荐、筛选设置和流水线控制。
+
+## 启动 V1.0
+
+按[本机部署说明](deploy/README.md)安装依赖、构建前端并启动用户服务。生产环境由 FastAPI 同时提供网站和 API。本机默认访问 [ScholarRadar](http://127.0.0.1:8765/)，工作区中的 `data/archive` 会保留已有归档与模型缓存。界面使用 React 19、TypeScript、Vite 8、HeroUI v3、Tailwind v4 与 Gravity UI 图标。
+
+可以在「流水线」触发当前 arXiv 发布批次，也可以用 `python -m scholarradar.automation --date YYYY-MM-DD` 续跑已有检查点。普通工作日上海时间 10:20 由用户定时器执行同一工作流。筛选设置写入归档根目录，只影响尚未冻结的发布批次。
+
+论文检索使用 SQLite FTS5，索引标题、作者、机构、编号、摘要和粗读结果。点赞和点踩会保留在本地，并在有足够样本时重训逻辑回归。日任务有可用模型时会在筛选前补齐候选向量。冷启动依照关键词、机构和作者的筛选分。
+
+粗读默认覆盖最多 50 篇。精读默认选 2 篇，从版本化 arXiv PDF 或受支持的开放仓储提取正文，保存逐字引句、页码和 PDF 指纹。新增候选思想与已有知识中的相关条目联合归纳，记录适用条件、复杂度、局限、别名和引用。科研灵感附上实验设计、基线、指标与证伪条件。可在流水线查看恢复状态、会话数和 Token 用量。每日目标为 5–10 Credit，账单金额以 WorkBuddy2API 请求日志为准。
 
 个性化推荐计划见 [路线图](ROADMAP.md)。真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T09 低成本粗读验证](experiments/t09/README.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
 
@@ -86,7 +96,7 @@ python3 -m scholarradar.prefilter candidates.json --seed 2026-12-09 > ranked.jso
 
 如需用公开 OpenAlex 数据补全，可传 `--fetch-openalex openalex.json` 保存新快照。复跑用 `--metadata openalex.json`。单次查询包含最多 40 个 DOI 或作者 ID。免密钥请求受 OpenAlex 限额约束，有免费 API 密钥时可通过 `OPENALEX_API_KEY` 提供。缓存缺项仍可评分。 [OpenAlex 鉴权](https://help.openalex.org/api/authentication/)
 
-每日粗读预算默认 50 篇，分配给前沿论文 30 篇、历史论文 20 篇。当前入口执行前沿预筛，`--budget` 可在 0 至总预算之间调整本次前沿配额，`reading_budget` 给出分配。入选量可低于配额，历史论文筛选留待后续任务。研究相关性、机构和作者履历的默认权重分别为 55%、30%、15%，机构采用软加权，常规名单的门槛由方向分决定。方向涵盖 TSP/CVRP、自动算法设计、GPU 并行计算、组合优化、PCB 布局布线、数学与数据结构、大模型训练、机器人与控制。可复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。
+每日粗读预算默认 50 篇，分配给前沿论文 30 篇、历史论文 20 篇。`prefilter` 执行前沿预筛，`--budget` 可调整本次前沿配额。完整日任务另外筛选历史论文。入选量可低于配额。研究相关性、机构和作者履历的默认权重分别为 55%、30%、15%，机构采用软加权，常规名单的门槛由方向分决定。方向涵盖 TSP/CVRP、自动算法设计、GPU 并行计算、组合优化、PCB 布局布线、数学与数据结构、大模型训练、机器人与控制。可复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。
 
 跨领域探索占比默认 20%。机制词为方向门槛下的候选提供探索入口，按主分类轮换。若候选不足，实际探索席位和入选量可以低于预算。有两个以上探索席位时，`exploration_audit` 可用其中一个席位抽查两套词表均未命中的候选。只剩探索候选时可保留一条合格线索。
 

@@ -22,6 +22,12 @@ DC = "{http://purl.org/dc/elements/1.1/}"
 ANNOUNCEMENTS = ("new", "cross", "replace", "replace-cross")
 
 
+class EmptyRelease(ValueError):
+    def __init__(self, publication_date):
+        super().__init__("arXiv returned no listings for the configured feeds")
+        self.publication_date = publication_date
+
+
 def download(url):
     request = Request(url, headers={"User-Agent": "ScholarRadar/0.1 (arXiv metadata)"})
     try:
@@ -85,7 +91,7 @@ def collect(categories, *, expected_date=None, rss_dir=None):
                 raise ValueError(f"Duplicate first announcement: {paper_id}")
             papers[paper_id] = paper
     if not feeds or not any(sum(feed["counts"].values()) for feed in feeds.values()):
-        raise ValueError("arXiv returned no listings for the configured feeds")
+        raise EmptyRelease(expected_date)
     return {"publication_date": expected_date, "feeds": feeds, "papers": list(papers.values())}
 
 

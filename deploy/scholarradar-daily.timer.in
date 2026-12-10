@@ -1,0 +1,11 @@
+# Managed by ScholarRadar deploy/install.py
+[Unit]
+Description=Run ScholarRadar after the latest weekday arXiv release
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 10:20:00 Asia/Shanghai
+Persistent=true
+Unit=scholarradar-daily.service
+
+[Install]
+WantedBy=timers.target

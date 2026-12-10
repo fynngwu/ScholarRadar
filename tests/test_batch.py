@@ -49,6 +49,19 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(attempts[0]["usage"]["input_tokens"], 10)
         self.assertEqual(attempts[0]["usage"]["output_tokens"], 4)
 
+    def test_bounded_retry_rotates_across_pending_papers_on_resume(self):
+        with patch("scholarradar.batch.subprocess.run", side_effect=[
+            completed([]), completed([]), completed(["B"]), completed(["A"]),
+        ]) as codex:
+            first = run_batch(self.papers, self.database, retry_limit=1)
+            second = run_batch(self.papers, self.database, retry_limit=1)
+            third = run_batch(self.papers, self.database, retry_limit=1)
+        self.assertEqual(first["pending_paper_ids"], ["A", "B"])
+        self.assertEqual(second["pending_paper_ids"], ["A"])
+        self.assertEqual(third["pending_paper_ids"], [])
+        self.assertEqual([[paper["paper_id"] for paper in json.loads(call.kwargs["input"])["papers"]]
+                          for call in codex.call_args_list], [["A", "B"], ["A"], ["B"], ["A"]])
+
 
     def test_default_batch_size_splits_51_papers_into_distinct_serial_sessions(self):
         papers = [Paper(str(index), "1", "Title", "Abstract") for index in range(51)]

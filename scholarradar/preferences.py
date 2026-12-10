@@ -99,6 +99,13 @@ def _feedback(store, user_id):
     return dict(store.execute("SELECT paper_id, vote FROM paper_feedback WHERE user_id = ?", (user_id,)))
 
 
+def read_feedback(database, user_id=DEFAULT_USER):
+    if not Path(database).is_file():
+        return {}
+    with closing(_read_store(database)) as store:
+        return _feedback(store, user_id) if _has_table(store, "paper_feedback") else {}
+
+
 def _embedding_ids(store):
     return (paper_id for paper_id, in store.execute("""
         SELECT DISTINCT paper_id FROM paper_embeddings WHERE representation = ? ORDER BY paper_id
@@ -217,7 +224,23 @@ def _scored_embeddings(store, model, keys):
             yield model.probability(vector), key, version, title
 
 
-def recommend(database, user_id=DEFAULT_USER, *, limit=10, paper_ids=()):
+def _scored_archive(store, model, catalog, rated):
+    store.execute("ATTACH DATABASE ? AS archive", (Path(catalog).resolve().as_uri() + "?mode=ro",))
+    rows = store.execute("""
+        SELECT e.paper_id, e.version, e.title, e.embedding
+        FROM paper_embeddings AS e
+        WHERE e.representation = ? AND e.paper_id NOT IN (SELECT value FROM json_each(?))
+          AND EXISTS (SELECT 1 FROM archive.catalog_papers AS p WHERE p.paper_id = e.paper_id AND p.version = e.version)
+        ORDER BY e.paper_id, CAST(e.version AS INTEGER) DESC
+    """, (REPRESENTATION, json.dumps(sorted(rated))))
+    previous = None
+    for paper_id, version, title, vector in rows:
+        if previous != paper_id:
+            yield model.probability(vector), paper_id, version, title
+            previous = paper_id
+
+
+def recommend(database, user_id=DEFAULT_USER, *, limit=10, paper_ids=(), catalog=None):
     if limit < 1:
         raise ValueError("Limit must be positive")
     fallback = {"status": "fallback", "papers": []}
@@ -228,12 +251,14 @@ def recommend(database, user_id=DEFAULT_USER, *, limit=10, paper_ids=()):
         model = _load_model(store, user_id)
         if model is None or not _has_table(store, "paper_embeddings"):
             return fallback
-        if paper_ids:
-            keys = dict.fromkeys(map(_paper_id, paper_ids))
+        rated = {key for key, vote in _feedback(store, user_id).items() if vote}
+        if catalog is not None:
+            scored = _scored_archive(store, model, catalog, rated)
         else:
-            rated = {key for key, vote in _feedback(store, user_id).items() if vote}
-            keys = (key for key in _embedding_ids(store) if key not in rated)
-        ranked = nsmallest(limit, _scored_embeddings(store, model, keys), key=lambda row: (-row[0], row[1]))
+            keys = (dict.fromkeys(map(_paper_id, paper_ids)) if paper_ids else
+                    (key for key in _embedding_ids(store) if key not in rated))
+            scored = _scored_embeddings(store, model, keys)
+        ranked = nsmallest(limit, scored, key=lambda row: (-row[0], row[1]))
     return {"status": "personalized", "papers": [
         {"paper_id": key, "version": version, "title": title, "probability": p, "score": 200 * p - 100}
         for p, key, version, title in ranked

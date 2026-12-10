@@ -275,7 +275,7 @@ def _parse_events(stdout, report):
     return final_text, turn_completed and not turn_failed, unexpected_item, unexpected_model, "\n".join(diagnostics)
 
 
-def _accepted_results(final_text, papers, validator, report):
+def _accepted_results(final_text, papers, validator, report, accept_result=None):
     try:
         document = _decode(final_text)
     except (ValueError, TypeError):
@@ -314,6 +314,9 @@ def _accepted_results(final_text, papers, validator, report):
                    for quote in result["evidence"]):
                 _error(report, "unverified_quote", paper_id=paper_id)
                 continue
+        if accept_result is not None and not accept_result(requested[paper_id], result):
+            _error(report, "unverified_evidence", paper_id=paper_id)
+            continue
         accepted[paper_id] = result
 
     for paper_id in requested:
@@ -328,7 +331,7 @@ def _accepted_results(final_text, papers, validator, report):
     return accepted
 
 
-def _run_codex(papers, configuration, validator, report, timeout):
+def _run_codex(papers, configuration, validator, report, timeout, *, accept_result=None):
     env = {key: value for key, value in os.environ.items() if key in ENV_NAMES}
     if not env.get(KEY_ENV, "").strip():
         return _abort(report, "wb2api_key_required")
@@ -369,7 +372,7 @@ def _run_codex(papers, configuration, validator, report, timeout):
         return _abort(report, "codex_turn_failed")
     if report["errors"]:
         return _abort(report, "invalid_event_stream")
-    return _accepted_results(text, papers, validator, report)
+    return _accepted_results(text, papers, validator, report, accept_result)
 
 
 @contextmanager
@@ -399,7 +402,7 @@ def _recover_interrupted(store):
 def run_batch(
     papers: list[Paper], database: Path, *, task: str = DEFAULT_TASK,
     result_schema: dict | None = None, batch_size: int = DEFAULT_BATCH_SIZE,
-    timeout: float = DEFAULT_TIMEOUT,
+    timeout: float = DEFAULT_TIMEOUT, accept_result=None, retry_limit: int | None = None,
 ) -> dict:
     """Read serial groups in fresh Codex sessions and checkpoint valid papers.
 
@@ -410,6 +413,8 @@ def run_batch(
         raise ValueError(f"Batch size must be an integer between 1 and {DEFAULT_BATCH_SIZE}")
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Timeout must be a positive finite number")
+    if retry_limit is not None and (type(retry_limit) is not int or retry_limit < 0):
+        raise ValueError("Retry limit must be a nonnegative integer")
     if not isinstance(task, str) or not task.strip():
         raise ValueError("Task must be a non-empty trusted instruction")
     if any(not all(isinstance(value, str) for value in asdict(paper).values())
@@ -433,6 +438,8 @@ def run_batch(
         "reasoning_effort": REASONING_EFFORT,
         "instruction": INSTRUCTIONS + task_with_schema, "schema": result_schema,
     }
+    if accept_result is not None:
+        configuration["result_validation"] = "custom"
     configuration_hash = _digest(configuration)
     entries = {}
     for paper in papers:
@@ -458,17 +465,18 @@ def run_batch(
 
         # An interrupted run may have checkpointed a partial reply before the
         # retry phase. Send those pending IDs individually when resuming.
-        prior_failures = set()
+        prior_failures = {}
         if pending:
-            prior_failures = {cache_key for cache_key, in store.execute("""
-                SELECT DISTINCT json_extract(paper.value, '$.cache_key')
+            prior_failures = dict(store.execute("""
+                SELECT json_extract(paper.value, '$.cache_key'), COUNT(*)
                 FROM batch_calls, json_each(requested) AS paper
                 WHERE json_extract(report, '$.status') IN ('partial', 'failed', 'interrupted')
                   AND NOT EXISTS (
                     SELECT 1 FROM json_each(report, '$.errors') AS error
                     WHERE json_extract(error.value, '$.code') IN (SELECT value FROM json_each(?))
                   )
-            """, (_json(sorted(STOP_ERRORS)),))}
+                GROUP BY json_extract(paper.value, '$.cache_key')
+            """, (_json(sorted(STOP_ERRORS)),)))
         retry = [paper for paper in pending if entries[paper.paper_id]["cache_key"] in prior_failures]
         fresh = [paper for paper in pending if entries[paper.paper_id]["cache_key"] not in prior_failures]
 
@@ -485,7 +493,8 @@ def run_batch(
             attempt["phase"] = phase
             attempts.append(attempt)
             pending_calls.update(dict.fromkeys(paper_ids, call_id))
-            accepted = _run_codex(group, configuration, validator, attempt, timeout)
+            options = {"accept_result": accept_result} if accept_result is not None else {}
+            accepted = _run_codex(group, configuration, validator, attempt, timeout, **options)
             with store:
                 for paper_id, result in accepted.items():
                     store.execute("INSERT INTO paper_results VALUES (?, ?, ?)",
@@ -502,7 +511,10 @@ def run_batch(
             missing = set(attempt["pending_paper_ids"])
             retry.extend(paper for paper in group if paper.paper_id in missing)
         else:
-            for paper in retry:
+            if retry_limit is not None:
+                # On resume, keep one repeatedly failing paper from consuming every retry slot.
+                retry.sort(key=lambda paper: prior_failures.get(entries[paper.paper_id]["cache_key"], 1))
+            for paper in retry[:retry_limit]:
                 _, paused = process([paper], "retry")
                 if paused:
                     break
@@ -518,14 +530,17 @@ def run_batch(
             "papers": rows, "attempt": attempts[-1] if attempts else None, "attempts": attempts}
 
 
-def read_attempts(database: Path) -> list[dict]:
+def read_attempts(database: Path, *, after_id=0) -> list[dict]:
     """Read the persistent attempt log, including a currently running call."""
     database = Path(database)
     if not database.is_file():
         return []
     with closing(sqlite3.connect(database)) as store:
+        if not store.execute("SELECT 1 FROM sqlite_master WHERE name = 'batch_calls' AND type = 'table'").fetchone():
+            return []
         records = store.execute(
-            "SELECT id, started_at, configuration, requested, report FROM batch_calls ORDER BY id"
+            "SELECT id, started_at, configuration, requested, report FROM batch_calls WHERE id > ? ORDER BY id",
+            (after_id,),
         ).fetchall()
     attempts = []
     for call_id, started_at, configuration, requested, report in records:
@@ -534,6 +549,14 @@ def read_attempts(database: Path) -> list[dict]:
         attempts.append({"started_at": started_at, "configuration": json.loads(configuration),
                          "requested": papers, **attempt})
     return attempts
+
+
+def last_attempt_id(database: Path) -> int:
+    if not Path(database).is_file():
+        return 0
+    with closing(sqlite3.connect(database)) as store:
+        exists = store.execute("SELECT 1 FROM sqlite_master WHERE name = 'batch_calls' AND type = 'table'").fetchone()
+        return store.execute("SELECT COALESCE(MAX(id), 0) FROM batch_calls").fetchone()[0] if exists else 0
 
 
 def completed_paper_ids(database: Path) -> set[str]:
