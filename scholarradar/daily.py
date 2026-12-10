@@ -20,6 +20,11 @@ RSS = "https://rss.arxiv.org/rss/"
 ATOM_API = "https://export.arxiv.org/api/query"
 DC = "{http://purl.org/dc/elements/1.1/}"
 ANNOUNCEMENTS = ("new", "cross", "replace", "replace-cross")
+ARXIV_ARCHIVES = (
+    "astro-ph", "cond-mat", "cs", "econ", "eess", "gr-qc", "hep-ex", "hep-lat", "hep-ph",
+    "hep-th", "math", "math-ph", "nlin", "nucl-ex", "nucl-th", "physics", "q-bio", "q-fin",
+    "quant-ph", "stat",
+)
 
 
 class EmptyRelease(ValueError):
@@ -60,14 +65,18 @@ def read_rss(source, category):
         title = " ".join(item.findtext("title", "").split())
         header, _, body = item.findtext("description", "").partition("Abstract:")
         abstract = " ".join(body.split())
-        if (not match or match["version"] != "1" or not categories or categories[0] != category
+        primary = categories[0] if categories else ""
+        in_feed = primary == category or (category in ARXIV_ARCHIVES and any(
+            subject == category or subject.startswith(category + ".") for subject in categories
+        ))
+        if (not match or match["version"] != "1" or not in_feed
                 or f"arXiv:{guid} Announce Type: new" != header.strip() or not title or not abstract):
             raise ValueError(f"Incomplete or invalid first announcement in {category}: {guid}")
         authors = [{"name": name.strip()} for name in item.findtext(DC + "creator", "").split(",")
                    if name.strip()]
         papers.append({
             "paper_id": match["id"], "version": "1", "title": title, "abstract": abstract,
-            "categories": categories, "primary_category": category, "authors": authors,
+            "categories": categories, "primary_category": primary, "authors": authors,
             "submitted_at": None,
         })
     return publication.date().isoformat(), build.isoformat(), counts, papers
@@ -76,7 +85,10 @@ def read_rss(source, category):
 def collect(categories, *, expected_date=None, rss_dir=None):
     papers = {}
     feeds = {}
-    for category in dict.fromkeys(categories):
+    categories = list(dict.fromkeys(categories))
+    categories = [category for category in categories if category.split(".")[0] not in categories
+                  or "." not in category]
+    for category in categories:
         source = RSS + category
         raw = (rss_dir / f"{category}.xml").read_bytes() if rss_dir else download(source)
         day, build, counts, entries = read_rss(raw, category)
@@ -87,18 +99,18 @@ def collect(categories, *, expected_date=None, rss_dir=None):
         feeds[category] = {"url": source, "last_build_at": build, "counts": dict(counts)}
         for paper in entries:
             paper_id = paper["paper_id"]
-            if paper_id in papers:
-                raise ValueError(f"Duplicate first announcement: {paper_id}")
-            papers[paper_id] = paper
+            if paper_id in papers and (category not in ARXIV_ARCHIVES or papers[paper_id] != paper):
+                raise ValueError(f"Conflicting first announcement: {paper_id}")
+            papers.setdefault(paper_id, paper)
     if not feeds or not any(sum(feed["counts"].values()) for feed in feeds.values()):
         raise EmptyRelease(expected_date)
     return {"publication_date": expected_date, "feeds": feeds, "papers": list(papers.values())}
 
 
-def fetch_atom(papers):
+def fetch_atom(papers, *, batch_size=60):
     """Query the exact RSS versions for submission metadata."""
     ids = iter(f"{paper['paper_id']}v{paper['version']}" for paper in papers)
-    while group := list(islice(ids, 60)):
+    while group := list(islice(ids, batch_size)):
         query = urlencode({"id_list": ",".join(group), "max_results": len(group)})
         yield download(f"{ATOM_API}?{query}")
 
@@ -128,13 +140,15 @@ def main():
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--date", type=date.fromisoformat, help="Require this arXiv listing date")
     parser.add_argument("--rss-dir", type=Path, help="Replay saved CATEGORY.xml feeds")
+    parser.add_argument("--all-archives", action="store_true", help="Collect all arXiv archive RSS feeds")
     atom = parser.add_mutually_exclusive_group()
     atom.add_argument("--atom", action="store_true", help="Fetch exact-version submission metadata")
     atom.add_argument("--atom-dir", type=Path, help="Replay saved atom-*.xml responses")
     args = parser.parse_args()
     try:
         config = json.loads(args.config.read_text(encoding="utf-8"))
-        batch = collect(config.get("daily_categories", config["preferred_categories"]),
+        categories = ARXIV_ARCHIVES if args.all_archives else config.get("daily_categories", config["preferred_categories"])
+        batch = collect(categories,
                         expected_date=args.date.isoformat() if args.date else None,
                         rss_dir=args.rss_dir)
         if args.atom:

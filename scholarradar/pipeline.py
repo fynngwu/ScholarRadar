@@ -15,9 +15,11 @@ from scholarradar.batch import (
     DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, Paper, completed_paper_ids, run_batch,
 )
 from scholarradar.daily import add_atom, collect, fetch_atom, require_submission_dates
+from scholarradar.embeddings import index_for_preferences
 from scholarradar.historical import identity, select_historical, title_key
 from scholarradar.metadata import ID, fetch_openalex
 from scholarradar.prefilter import CONFIG, rank
+from scholarradar.preferences import load_model
 
 
 ARCHIVE_ROOT = Path("data/archive")
@@ -96,6 +98,8 @@ def _enrich_and_rank(source, config, openalex_path, database, prepare_preference
         raise ValueError("Expected an OpenAlex snapshot with a papers object")
     if prepare_preferences is not None:
         prepare_preferences(papers)
+    elif load_model(database) is not None:
+        index_for_preferences(database, papers)
     ranked = rank(papers, config, openalex, seed=source["publication_date"], preference_database=database)
     return {"papers": papers, "openalex": openalex, "selection": ranked}
 

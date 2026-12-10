@@ -116,7 +116,24 @@ def _topic_patterns(topics):
     return patterns
 
 
-def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, weights, preference):
+def _priority_weights(config, key, *, topics=None):
+    entries = config.get(key, {})
+    if not isinstance(entries, dict):
+        raise ValueError(f"{key} must map names to numeric weights")
+    weights = {}
+    for name, value in entries.items():
+        if not isinstance(name, str):
+            raise ValueError(f"{key} rule names must be strings")
+        canonical = name if topics is not None else name.strip().casefold()
+        if (not canonical or canonical in weights or (topics is not None and canonical not in topics)
+                or type(value) not in (int, float) or not -1 <= value <= 1):
+            raise ValueError(f"Invalid {key} rule for {name}")
+        weights[canonical] = value
+    return weights
+
+
+def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, weights, preference,
+                author_weights, topic_weights):
     title = normalized(paper["title"])
     text = normalized(paper["abstract"])
     matches = [topic for topic, pattern in patterns.items() if pattern.search(title) or pattern.search(text)]
@@ -146,6 +163,23 @@ def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, w
     if preference is not None:
         row["preference_probability"] = preference
         row["preference_relevance"] = effective_relevance
+    if topic_weights:
+        adjustment = math.fsum(topic_weights.get(name, 0) for name in matches)
+        adjusted = min(1.0, max(0.0, effective_relevance + adjustment))
+        row["topic_bonus"] = round(weights["relevance"] * (adjusted - effective_relevance), 4)
+        row["selection_relevance"] = adjusted
+    if author_weights:
+        matches = {}
+        for author in authors:
+            name = author["name"].strip().casefold()
+            author_id = (author.get("openalex_id") or "").casefold()
+            key = author_id if author_id in author_weights else name
+            if key in author_weights:
+                matches[key] = author_weights[key]
+        row["author_bonus"] = round(min(1.0, max(-1.0, math.fsum(matches.values()))), 4)
+        row["matched_author_priorities"] = list(matches)
+    if topic_weights or author_weights:
+        row["score"] = round(row["score"] + row.get("topic_bonus", 0) + row.get("author_bonus", 0), 4)
     if mechanisms is not None:
         row["matched_mechanisms"] = [name for name, pattern in mechanisms.items()
                                      if pattern.search(title) or pattern.search(text)]
@@ -269,15 +303,18 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar",
     metadata = (metadata or {}).get("papers", {})
     priorities = Priorities(config)
     patterns = _topic_patterns(config["topics"])
+    author_weights = _priority_weights(config, "author_weights")
+    topic_weights = _priority_weights(config, "topic_weights", topics=patterns)
     mechanisms = (_topic_patterns(config["exploration_mechanisms"])
                   if "exploration_mechanisms" in config else None)
     categories = set(config["preferred_categories"])
     rows = [_rank_paper(p, metadata.get(pid.casefold(), {}), priorities, patterns, mechanisms,
-                       categories, weights, preferences.get(pid))
+                       categories, weights, preferences.get(pid), author_weights, topic_weights)
             for pid, p in papers.items()]
     rows.sort(key=lambda row: (-row["score"], -row["relevance"], row["paper_id"]))
     limit = min(budget, len(rows))
-    eligible = [row for row in rows if row.get("preference_relevance", row["relevance"]) >= floor]
+    eligible = [row for row in rows if row.get("selection_relevance",
+                                              row.get("preference_relevance", row["relevance"])) >= floor]
     main, explore, slots = _select(rows, eligible, limit, fraction, seed,
                                    mechanism_based=mechanisms is not None,
                                    audit=config.get("exploration_audit", False))

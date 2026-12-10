@@ -11,7 +11,7 @@ from pathlib import Path
 from scholarradar.batch import USAGE_FIELDS, last_attempt_id, read_attempts
 from scholarradar.catalog import sync_catalog
 from scholarradar.daily import EmptyRelease
-from scholarradar.embeddings import index_papers
+from scholarradar.embeddings import index_for_preferences
 from scholarradar.pipeline import ARCHIVE_ROOT, _read, _save, run_day
 from scholarradar.preferences import load_model, train_preferences
 from scholarradar.settings import active_config
@@ -68,11 +68,6 @@ def claim_job(root, publication_date):
         lock.close()
         raise
     return lock, state
-
-
-def index_for_preferences(database, papers):
-    return index_papers(database, papers, device=os.environ.get("SCHOLARRADAR_EMBEDDING_DEVICE", "cpu"),
-                        offline=os.environ.get("SCHOLARRADAR_EMBEDDINGS_OFFLINE", "0") == "1")
 
 
 def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_path=None,

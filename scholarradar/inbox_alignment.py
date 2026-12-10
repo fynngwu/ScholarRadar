@@ -78,7 +78,7 @@ def compare(digest, daily, config, *, ranked=None, other_days=(), arxiv_metadata
         if local is not None:
             if local["selection"]:
                 reason = local["selection"]
-            elif local.get("preference_relevance", local["relevance"]) >= config["minimum_relevance"]:
+            elif local.get("selection_relevance", local.get("preference_relevance", local["relevance"])) >= config["minimum_relevance"]:
                 reason = "relevance_budget"
             elif local.get("matched_mechanisms"):
                 reason = "exploration_capacity"
@@ -86,7 +86,7 @@ def compare(digest, daily, config, *, ranked=None, other_days=(), arxiv_metadata
                 reason = "below_relevance_gate"
         elif not paper_id:
             reason = "arxiv_id_unavailable"
-        elif primary and primary not in included_categories:
+        elif primary and primary not in included_categories and primary.split(".")[0] not in included_categories:
             reason = "primary_category_outside_collection"
         elif releases:
             reason = "different_arxiv_release"
@@ -111,7 +111,8 @@ def compare(digest, daily, config, *, ranked=None, other_days=(), arxiv_metadata
             "local_score": local["score"] if local else None,
             "local_signals": ({key: local[key] for key in
                                ("relevance", "institution_bonus", "history_bonus", "matched_topics",
-                                "matched_mechanisms", "preference_probability") if key in local}
+                                "matched_mechanisms", "preference_probability", "author_bonus", "topic_bonus")
+                               if key in local}
                               if local else None),
             "reason": reason,
         })

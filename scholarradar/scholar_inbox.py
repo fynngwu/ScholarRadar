@@ -1,4 +1,4 @@
-"""Read your Scholar Inbox digest using a local Chromium profile."""
+"""Read Scholar Inbox digests and explicit preferences using a local Playwright session."""
 
 import argparse
 from datetime import date, datetime, timezone
@@ -23,11 +23,15 @@ ARXIV_HOSTS = {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}
 PAGE_DELAY = 1.0
 
 
-def read_api(context, endpoint, **params):
+def read_api(context, endpoint, *, data=None, **params):
     url = f"{API}/{endpoint}"
     if params:
         url += "?" + urlencode(params)
-    response = context.request.get(url, headers={"Origin": SITE}, timeout=30_000, max_redirects=0)
+    options = {"headers": {"Origin": SITE}, "timeout": 30_000, "max_redirects": 0}
+    if data is None:
+        response = context.request.get(url, **options)
+    else:
+        response = context.request.post(url, data=data, **options)
     try:
         if response.status == 429:
             retry_after = response.headers.get("retry-after")
@@ -190,6 +194,98 @@ def fetch_digest(context, day=None, end=None, *, max_pages=100):
     }
 
 
+def interaction_pages(context, label, max_pages):
+    seen = set()
+    for page in range(max_pages):
+        time.sleep(PAGE_DELAY)
+        payload = read_api(context, "interactions", column="ranking_score", type=label, ascending=0,
+                           **({"p": page} if page else {}))
+        rows = payload.get("digest_df")
+        more = payload.get("has_next")
+        if (payload.get("success") is not True or not isinstance(rows, list)
+                or type(more) is not bool or (not rows and more)):
+            raise ValueError("Unexpected Scholar Inbox interaction page")
+        for raw in rows:
+            row = paper_record(raw, len(seen) + 1)
+            identifier = row["inbox_paper_id"]
+            if identifier in seen:
+                raise ValueError("Duplicate Scholar Inbox interaction")
+            seen.add(identifier)
+            yield row, raw
+        if not more:
+            return
+    raise ValueError("Scholar Inbox interactions exceeded the page limit")
+
+
+def fetch_votes(context, *, max_pages=100):
+    counts = read_api(context, "interactions/counts")
+    if counts.get("success") is not True:
+        raise ValueError("Could not read the Scholar Inbox interaction counts")
+    votes = []
+    seen = set()
+    for label, vote, counter in (("positive", 1, "liked_count"), ("negative", -1, "disliked_count")):
+        expected = counts.get(counter)
+        if type(expected) is not int or expected < 0:
+            raise ValueError("Invalid Scholar Inbox vote count")
+        start = len(votes)
+        for row, raw in interaction_pages(context, label, max_pages) if expected else ():
+            identifier = row["inbox_paper_id"]
+            if identifier in seen or raw.get("rating") != vote:
+                raise ValueError("Conflicting positive and negative Scholar Inbox interaction")
+            seen.add(identifier)
+            votes.append({
+                **{key: row[key] for key in ("inbox_paper_id", "arxiv_id", "arxiv_version", "title",
+                                            "source", "publication_date", "digest_date", "category")},
+                "abstract": raw.get("abstract"),
+                "vote": vote,
+            })
+        if len(votes) - start != expected:
+            raise ValueError("Scholar Inbox interaction count changed during collection")
+    return votes
+
+
+def collection_arxiv_ids(context):
+    listing = read_api(context, "get_all_user_collections")
+    collections = listing.get("collections")
+    if listing.get("success") is not True or not isinstance(collections, list):
+        raise ValueError("Could not read Scholar Inbox collections")
+    collection_ids = {group["id"] for group in collections}
+    if not collection_ids:
+        return []
+    contents = read_api(context, "get_collections", data={"collection_ids": sorted(collection_ids)})
+    groups = contents.get("collections")
+    if (contents.get("success") is not True or not isinstance(groups, list)
+            or {group["id"] for group in groups} != collection_ids):
+        raise ValueError("Could not read the selected Scholar Inbox collection contents")
+    records = (paper_record(raw, 0) for group in groups for raw in group["papers"])
+    return sorted({row["arxiv_id"] for row in records if row["arxiv_id"]})
+
+
+def fetch_profile(context, *, max_pages=100):
+    if not logged_in(context):
+        raise ValueError("Scholar Inbox session expired or is absent. Sign in again through Chromium.")
+    settings = read_api(context, "settings")
+    if settings.get("success") is not True:
+        raise ValueError("Could not read the Scholar Inbox settings")
+    classifier = read_api(context, "settings/classifier")
+    votes = fetch_votes(context, max_pages=max_pages)
+    read_ids = {row["arxiv_id"] for row, _ in interaction_pages(context, "read", max_pages) if row["arxiv_id"]}
+    return {
+        "schema_version": 1,
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "settings": {key: settings[key] for key in ("threshold", "arxiv_mode", "digest_flags", "user_categories")
+                     if key in settings},
+        "classifier_diagnostics": {
+            key: classifier[key] for key in ("weights", "cases", "recommender_timestamp",
+                                             "last_morning_routine_date", "show_plots")
+            if key in classifier
+        },
+        "votes": votes,
+        "read_arxiv_ids": sorted(read_ids),
+        "collection_arxiv_ids": collection_arxiv_ids(context),
+    }
+
+
 def collect(context, args):
     if not logged_in(context):
         raise ValueError("Scholar Inbox session expired or is absent. Sign in again through Chromium.")
@@ -223,6 +319,8 @@ def main():
     scrape.add_argument("--end", type=date.fromisoformat, help="Treat --date and --end as a date range")
     scrape.add_argument("--previous", type=int, default=0, help="Also collect this many previous digests")
     scrape.add_argument("--max-pages", type=int, default=100)
+    profile = action.add_parser("profile", help="Export direct explicit votes and recommendation settings locally")
+    profile.add_argument("--max-pages", type=int, default=100)
     args = parser.parse_args()
     os.umask(0o077)
     if args.action == "import-session":
@@ -236,12 +334,13 @@ def main():
         print("Saved local Scholar Inbox authentication state.")
         return
 
-    if args.max_pages < 1 or args.previous < 0:
+    if args.max_pages < 1 or getattr(args, "previous", 0) < 0:
         parser.error("--max-pages must be positive and --previous cannot be negative")
-    if args.end is not None and (len(args.date or []) != 1 or args.previous):
-        parser.error("A date range requires exactly one --date and no --previous")
-    if args.end is not None and args.end <= args.date[0]:
-        parser.error("Specify a nonempty date range")
+    if args.action == "fetch" and args.end is not None:
+        if len(args.date or []) != 1 or args.previous:
+            parser.error("A date range requires exactly one --date and no --previous")
+        if args.end <= args.date[0]:
+            parser.error("Specify a nonempty date range")
     if not AUTH.is_file():
         parser.exit(2, "Sign in with Playwright CLI and run import-session first.\n")
     try:
@@ -250,12 +349,23 @@ def main():
         parser.exit(2, "Install requirements-scholar-inbox.txt first.\n")
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                context = browser.new_context(storage_state=AUTH)
-                collect(context, args)
-            finally:
-                browser.close()
+            if args.action == "profile":
+                from types import SimpleNamespace
+
+                request = playwright.request.new_context(storage_state=AUTH)
+                try:
+                    snapshot = fetch_profile(SimpleNamespace(request=request), max_pages=args.max_pages)
+                    output = PRIVATE / "profile.json"
+                    save_json(output, snapshot)
+                    print(f"Saved {len(snapshot['votes'])} explicit votes to {output.relative_to(PROJECT)}")
+                finally:
+                    request.dispose()
+            else:
+                browser = playwright.chromium.launch(headless=True)
+                try:
+                    collect(browser.new_context(storage_state=AUTH), args)
+                finally:
+                    browser.close()
     except (Error, OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(2, f"Scholar Inbox error: {error}\n")
 
