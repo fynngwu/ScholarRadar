@@ -4,21 +4,31 @@
 
 ScholarRadar 聚焦高质量科研思想的发现、积累与归纳。从前沿和历史论文中提取核心数学与算法机制，逐步建设可归纳、组合、迁移和统一的科研思想知识库。每日粗读预算 50 篇，默认前沿 30 篇、历史 20 篇，允许调整分配并保留空余。每日精选允许为零。
 
+## Ubuntu 迁回与主分支
+
+`codex/scholar-inbox-alignment` 无冲突合入 `main`。后续统一在 Ubuntu `research` 的 `main` 开发。MacBook 与 Ubuntu 均通过 56 项 Python 测试和 TypeScript/Vite 生产构建。
+
+三期真实 Digest 的 112 篇 arXiv 推荐全部进入对齐候选池。GTE-Large + 256 维 PCA 在三期的 Top-10 分别命中 4、6、6 篇。12 月 10 日的阈值留出中，0.35215 将召回从 15/27 提高到 19/27，精确率从 15/19 降为 19/27。正式筛选继续使用原有门槛与预算。 [中文实验报告](experiments/inbox-alignment/report-2026-12-10.md)
+
+私有迁移包含 70 条显式反馈、5,000 条负样本索引、已训练模型、256 维 PCA、12,053 条向量、历史候选和实验数据。Ubuntu 生产库新增 12,023 条向量，保留原有 50 条。三期冻结输入的完整排名一致，生产库三期的 Top-30 顺序也一致。Ubuntu 原归档与配置已做校验，运行状态与复核路径见 [交接记录](HANDOFF.md)。
+
+Ubuntu 生产网站通过八个页面、移动布局及个性化推荐验证。隔离验收使用真实 12 月 10 日批次和已有 DSF 网关，完成 4 篇前沿与 2 篇历史粗读、2 篇 PDF 精读，新增 4 条思想、4 条证据和 4 条研究假设，日报成功发布。首轮的精读校验失败经检查点续跑恢复。自然发布批次的实时 OpenAlex 前沿补全、计划触发和实际 Credit 待下一期验收。
+
 ## MacBook 开发环境
 
-Apple Silicon 机器使用 Python 3.12、Node.js 24 和 Poppler 26.08 安装项目依赖，SQLite FTS5 可用。46 项既有测试通过，React 前端通过类型检查和生产构建，FastAPI 健康端点返回 HTTP 200。开发服务使用独立的数据目录。Mac 上继续实测 DSF 论文阅读需要 WorkBuddy2API 网关及其本地凭据。Ubuntu 沿用原有 systemd 部署。 [本地开发步骤](deploy/README.md#本地开发macos-和-linux)
+Apple Silicon 机器使用 Python 3.12、Node.js 24 和 Poppler 26.08 安装项目依赖，SQLite FTS5 可用。迁移前的 Mac 开发服务使用独立数据目录。该环境完成了真实 Digest 采集、偏好训练和排序回放，DSF 论文阅读验收随后迁至 Ubuntu。 [本地开发步骤](deploy/README.md#本地开发macos-和-linux)
 
 ## Scholar Inbox 真实 Digest 对齐
 
-实现 Playwright CLI 首次手动登录、仅本地保存状态、无头 Chromium 采集及逐篇 arXiv ID 对齐。在 Mac 上以真实会话验证分页、日期区间、历史回溯与持久化。对照工具复用现有筛选，支持读取生产归档的冻结排名，也可用公开 arXiv 真稿单独回放关键词基线。逐篇区分会议条目尚无可验证的 arXiv ID、主分类不在采集范围、首发批次不同、相关性门槛与入选配额。50 项测试通过。个人凭据、推荐列表和指标报告保存在本机。 [操作与验收说明](experiments/inbox-alignment/README.md)
+实现 Playwright CLI 首次手动登录、仅本地保存状态、无头 Chromium 采集及逐篇 arXiv ID 对齐。在 Mac 上以真实会话验证分页、日期区间、历史回溯与持久化。对照工具复用现有筛选，支持读取生产归档的冻结排名，也可用公开 arXiv 真稿单独回放关键词基线。逐篇区分会议条目尚无可验证的 arXiv ID、主分类不在采集范围、首发批次不同、相关性门槛与入选配额。逐篇列表与指标在私有归档。 [操作与验收说明](experiments/inbox-alignment/README.md)
 
 ## Scholar Inbox 直接偏好迁移
 
 用现有真实会话核验个人设置、分类器诊断、Scholar Maps、互动历史和收藏读取。以显式赞踩训练本地模型，已读和收藏用于排除随机负样本。完成注册的账号可导出现有投票，但互动历史不含投票时间或种子来源标记。训练保持官方论文的权重公式，支持独立历史语料拟合的 256 维 PCA 和原始 1024 维基线。 [官方论文](https://arxiv.org/html/2504.08385v2#S3.SS1)
 
-真实 RSS 批次验证了 20 个档案的聚合采集。根据历史公告回补结果，将物理和量子物理纳入 10 个默认档案，并识别出部分 Digest 跨两个 arXiv 公告日。三期真实 Digest 均已用 5,000 条独立随机负样本的模型复跑全候选排序。阈值实验用前两期校准并在第三期留出检验，模型参数保持固定。个人偏好、模型和逐篇指标仅保存在开发机。 [复跑步骤](experiments/inbox-alignment/README.md)
+真实 RSS 批次验证了 20 个档案的聚合采集。根据历史公告回补结果，将物理和量子物理纳入 10 个默认档案，并识别出部分 Digest 跨两个 arXiv 公告日。三期真实 Digest 均已用 5,000 条独立随机负样本的模型复跑全候选排序。阈值实验用前两期校准并在第三期留出检验，模型参数保持固定。 [复跑步骤](experiments/inbox-alignment/README.md)
 
-真实日任务以导入的模型和自定义权重生成阅读队列。修复了仅包含推荐向量的 SQLite 在首次读取 DSF 历史时出错的问题。粗读仍需本机 WorkBuddy2API 与 `WB2API_KEY`，本次机器停在凭据检查。56 项测试及前端生产构建通过。 [部署说明](deploy/README.md#本地开发macos-和-linux)
+Mac 上的真实日任务以导入的模型和自定义权重生成阅读队列。修复了仅包含推荐向量的 SQLite 在首次读取 DSF 历史时出错的问题。Mac 当时停在本机 DSF 凭据检查。 [部署说明](deploy/README.md#本地开发macos-和-linux)
 
 ## Scholar Inbox 官方反馈数据复核
 

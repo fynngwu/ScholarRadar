@@ -1,8 +1,22 @@
 # ScholarRadar V1.0 交接
 
-V1.0 工作台部署在本机，默认地址为 [ScholarRadar](http://127.0.0.1:8765/)。归档、偏好、知识库和运行检查点存放在 `data/archive/`。日报前端与 FastAPI 共用一个服务，自动任务调用与网站手动触发使用同一套工作流。 [部署维护](deploy/README.md)
+后续统一在 Ubuntu `research` 的 `main` 开发。工作目录为 `~/projects/scholarInbox/ScholarRadar`，生产网站监听 Ubuntu 的回环端口 8765。Ubuntu 原有的 Web 用户服务、日任务定时器和 DSF 网关继续使用原配置。 [生产网站](http://127.0.0.1:8765/) · [部署维护](deploy/README.md)
 
-## 真实论文和知识闭环
+## 2026-12-10 Ubuntu 迁移
+
+- 合并提交为 `ff37248`，MacBook 与 Ubuntu 均通过 56 项 Python 测试和前端生产构建。三期真实 Digest 指标及最终推荐方案已提交。 [中文实验报告](experiments/inbox-alignment/report-2026-12-10.md)
+- SSH 传输归档约 98 MiB，校验压缩包和 148 个文件的 SHA-256。偏好与复现数据在 `data/scholar-inbox/`，其中 `preferences.sqlite3` 为冻结模型和向量库，`pca-256.npz` 为中心、投影分量及方差。PCA 从原训练使用的 5,000 条缓存向量恢复，校验了累计解释方差与已训练系数的投影。浏览器会话和凭据留在各机器的私有位置，后续采集新 Digest 时在 Ubuntu 登录。
+- 生产 `data/archive/analysis.sqlite3` 增量写入 70 条显式反馈、5,000 个随机负样本 ID、1 个偏好模型和 12,023 条新向量。原有 50 条向量和粗读记录均保留。原论文归档、PDF、历史候选库、知识库和 systemd 配置校验通过。迁移前分析库与验证日志在 Ubuntu 的 `data/migrations/2026-12-10.WXhsSlZi/`，目录权限为 `0700`。
+- 冻结输入在 Ubuntu 评分 3,381、5,135、1,791 篇，三期完整排序与 MacBook 一致，最大绝对分差约 `1.1e-16`。生产库保留 30 条同键向量，三期 Top-30 顺序仍相同。12 月 9 日有一条正文指纹不同，当期全量评分覆盖为 5,134/5,135，其余已有向量造成的最大分差为 0.000101。
+- Ubuntu 安装了 Playwright 和默认无头 Chromium，并用现有系统 Chrome 复核了网站。生产站 8 个页面、390 px 布局、论文检索、20 条个性化推荐、思想证据和研究假设通过。生产依然使用 30 篇前沿、20 篇历史的预算。日任务定时器保持启用，下一次计划触发为 12 月 11 日 10:20（上海时间）。
+
+## Ubuntu DSF 流水线验收
+
+- 隔离归档位于上述迁移目录的 `ubuntu-acceptance/`。使用 12 月 10 日冻结的真实 arXiv 批次和 Ubuntu 已有的 OpenAlex 历史候选，1,791 篇前沿候选均有偏好分。验收预算为 4 篇前沿、2 篇历史，复用正式模型及向量。当天的 OpenAlex 前沿补全使用本地验收快照，实时补全留待自然发布批次。
+- 通过既有 WorkBuddy2API 和 DSF `low` 完成 4 篇前沿、2 篇历史粗读和 2 篇 PDF 精读，新增 4 条思想、4 条证据和 4 条研究假设。首轮一篇 PDF 缺少受支持的公开全文，使用候补。另一篇精读响应校验失败，续跑只发出 2 次请求，完成待处理的精读和归纳，已完成的粗读和 6 条向量全部复用。
+- 两次运行共 6 个 DSF 会话，输入 78,497 Token、输出 28,700 Token，未核对实际 Credit。流水线最终为 `completed / published`。用临时验收网站核对了 12 月 10 日日报、精读计数、思想及假设页面接口，随后关闭临时服务。原生产归档在验收前后通过校验。
+
+## V1.0 原始部署验收
 
 - 2026-12-10 验收时，arXiv 当前 RSS 批次的 17 个分类均无公告。采用 2026-12-09 的真实 RSS、Atom 和 OpenAlex 归档作为输入，保留已完成的粗读缓存。归档包含 691 篇前沿候选、30 篇前沿粗读（含 6 篇探索）、20 篇历史粗读和 5 篇日报精选。
 - DSF low 通过 WorkBuddy2API 和 Codex 串行执行。全部 50 篇粗读由 3 个独立会话完成，其中历史粗读的一条引句校验失败后单篇重试通过。PDF 精读成功 2 篇，分别为 `2612.13129v1` 与 `1802.04240v2`。最终生成 4 条思想，保存 8 条经逐页文本核验的引句和 PDF SHA-256，生成 2 条含基线、指标和证伪条件的研究假设。
@@ -18,7 +32,7 @@ V1.0 工作台部署在本机，默认地址为 [ScholarRadar](http://127.0.0.1:
 
 ## 后续会话
 
-- MacBook 可以前台 Web 和独立数据目录接续开发。对齐脚本可读取 Ubuntu 日任务的 `source.json` 和 `metadata.json`，复算真实候选、入选及排序差异。当前会话和私有对照数据在 Mac 本地，回 Ubuntu 后可重新登录并获取 Digest。 [环境步骤](deploy/README.md#本地开发macos-和-linux) · [Digest 对齐](experiments/inbox-alignment/README.md)
+- Ubuntu 按 `main` 接续开发。对齐脚本可读取日任务的 `source.json` 和 `metadata.json`，复查候选、入选与排序。三期已保存数据可直接回放，新 Digest 采集需使用 Ubuntu 的本地登录会话。 [Digest 对齐](experiments/inbox-alignment/README.md)
 - 发生续跑时先查看 `/pipeline` 或日任务日志，按 arXiv 发布日读取归档，复用候选、粗读和思想归纳检查点。保留数据根目录即可迁移。 [历史阶段证据](PROGRESS.md)
-- 下一批有公告时核对 RSS、OpenAlex 覆盖、各阶段用量和实际 Credit。工作站的 Linux 用户服务本次保持原有登录策略。
+- 下一批有公告时核对实际定时触发、实时 RSS 和 OpenAlex 前沿补全、生产 30/20 配额的完成率及实际 Credit。工作站的 Linux 用户服务沿用原有登录策略。 [后续路线](ROADMAP.md)
 - 每个约 15 分钟的子任务在独立会话中实现或审查，交接记录修改范围、验收命令、实测结果与剩余项。单会话接近 200K tokens 时压缩上下文或使用新会话接续。
