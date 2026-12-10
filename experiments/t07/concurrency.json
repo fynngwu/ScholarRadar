@@ -1,0 +1,1432 @@
+{
+  "rounds": [
+    {
+      "workers": 1,
+      "wall_seconds": 260.94,
+      "requested_count": 24,
+      "completed_count": 18,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:16:19.911914+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 70.69,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2700,
+                "output_tokens": 7955,
+                "reasoning_output_tokens": 6684
+              },
+              "gateway_credit": 2.25,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:17:30.657391+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 43.468,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2773,
+                "output_tokens": 7724,
+                "reasoning_output_tokens": 6705
+              },
+              "gateway_credit": 2.19,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:18:14.176758+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 69.743,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 1792,
+                "input_tokens": 2173,
+                "output_tokens": 8232,
+                "reasoning_output_tokens": 6847
+              },
+              "gateway_credit": 2.34,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:19:23.979688+00:00",
+              "status": "failed",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 76.817,
+              "requested_count": 6,
+              "completed_count": 0,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2048,
+                "input_tokens": 2318,
+                "output_tokens": 8011,
+                "reasoning_output_tokens": 6922
+              },
+              "gateway_credit": 2.27,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12967"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12989"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12993"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.13129"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.13174"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.13368"
+                }
+              ],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        }
+      ],
+      "repeat": "a",
+      "schema_prompt": false
+    },
+    {
+      "workers": 1,
+      "wall_seconds": 291.051,
+      "requested_count": 24,
+      "completed_count": 23,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:20:40.981079+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 73.252,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2700,
+                "output_tokens": 7576,
+                "reasoning_output_tokens": 6360
+              },
+              "gateway_credit": 2.14,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:21:54.296545+00:00",
+              "status": "partial",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 67.03,
+              "requested_count": 6,
+              "completed_count": 5,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2773,
+                "output_tokens": 8857,
+                "reasoning_output_tokens": 7829
+              },
+              "gateway_credit": 2.51,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [
+                {
+                  "code": "missing_paper",
+                  "paper_id": "2612.12453"
+                }
+              ],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:23:01.381532+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 35.922,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 1792,
+                "input_tokens": 2173,
+                "output_tokens": 3874,
+                "reasoning_output_tokens": 2096
+              },
+              "gateway_credit": 1.12,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:23:37.361420+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 114.611,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2048,
+                "input_tokens": 2318,
+                "output_tokens": 12597,
+                "reasoning_output_tokens": 11517
+              },
+              "gateway_credit": 3.56,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        }
+      ],
+      "repeat": "b",
+      "schema_prompt": false
+    },
+    {
+      "workers": 2,
+      "wall_seconds": 178.04,
+      "requested_count": 24,
+      "completed_count": 24,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:11:17.838871+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 66.713,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2700,
+                "output_tokens": 7736,
+                "reasoning_output_tokens": 6445
+              },
+              "gateway_credit": 2.19,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:11:17.841528+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 24.946,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2773,
+                "output_tokens": 3790,
+                "reasoning_output_tokens": 2657
+              },
+              "gateway_credit": 1.08,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "removed_api_json_fence",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:11:42.867487+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 76.795,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 1792,
+                "input_tokens": 2173,
+                "output_tokens": 8650,
+                "reasoning_output_tokens": 7336
+              },
+              "gateway_credit": 2.46,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:12:24.623349+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 111.184,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2048,
+                "input_tokens": 2318,
+                "output_tokens": 11628,
+                "reasoning_output_tokens": 10523
+              },
+              "gateway_credit": 3.29,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        }
+      ],
+      "repeat": "a",
+      "schema_prompt": false
+    },
+    {
+      "workers": 2,
+      "wall_seconds": 123.806,
+      "requested_count": 24,
+      "completed_count": 18,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:14:16.052924+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 40.11,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2700,
+                "output_tokens": 4195,
+                "reasoning_output_tokens": 2643
+              },
+              "gateway_credit": 1.19,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "removed_api_json_fence",
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:14:16.047037+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 52.59,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2773,
+                "output_tokens": 8573,
+                "reasoning_output_tokens": 7418
+              },
+              "gateway_credit": 2.43,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:14:56.224179+00:00",
+              "status": "failed",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 58.885,
+              "requested_count": 6,
+              "completed_count": 0,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 1792,
+                "input_tokens": 2173,
+                "output_tokens": 6877,
+                "reasoning_output_tokens": 5123
+              },
+              "gateway_credit": 1.96,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12700"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12701"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12702"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12718"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12722"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12789"
+                }
+              ],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:15:08.690201+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 71.089,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2048,
+                "input_tokens": 2318,
+                "output_tokens": 7867,
+                "reasoning_output_tokens": 6754
+              },
+              "gateway_credit": 2.23,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        }
+      ],
+      "repeat": "b",
+      "schema_prompt": false
+    },
+    {
+      "workers": 4,
+      "wall_seconds": 93.074,
+      "requested_count": 24,
+      "completed_count": 18,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:08:41.461210+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 82.584,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2700,
+                "output_tokens": 9228,
+                "reasoning_output_tokens": 7819
+              },
+              "gateway_credit": 2.61,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:08:41.451986+00:00",
+              "status": "failed",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 58.426,
+              "requested_count": 6,
+              "completed_count": 0,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2773,
+                "output_tokens": 10184,
+                "reasoning_output_tokens": 8827
+              },
+              "gateway_credit": 2.88,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12150"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12170"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12253"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12358"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12453"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12468"
+                }
+              ],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:08:41.458383+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 60.102,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 1792,
+                "input_tokens": 2173,
+                "output_tokens": 6898,
+                "reasoning_output_tokens": 5731
+              },
+              "gateway_credit": 1.97,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:08:41.461605+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 92.922,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 0,
+                "input_tokens": 2318,
+                "output_tokens": 10450,
+                "reasoning_output_tokens": 9339
+              },
+              "gateway_credit": 3.1,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        }
+      ],
+      "repeat": "a",
+      "schema_prompt": false
+    },
+    {
+      "workers": 4,
+      "wall_seconds": 62.995,
+      "requested_count": 24,
+      "completed_count": 12,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:10:14.691303+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 60.011,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2700,
+                "output_tokens": 6701,
+                "reasoning_output_tokens": 5580
+              },
+              "gateway_credit": 1.9,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:10:14.676068+00:00",
+              "status": "failed",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 47.548,
+              "requested_count": 6,
+              "completed_count": 0,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2773,
+                "output_tokens": 7234,
+                "reasoning_output_tokens": 5894
+              },
+              "gateway_credit": 2.05,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12150"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12170"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12253"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12358"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12453"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12468"
+                }
+              ],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:10:14.691723+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 54.013,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 1792,
+                "input_tokens": 2173,
+                "output_tokens": 6126,
+                "reasoning_output_tokens": 5026
+              },
+              "gateway_credit": 1.75,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:10:14.688306+00:00",
+              "status": "failed",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 62.867,
+              "requested_count": 6,
+              "completed_count": 0,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2048,
+                "input_tokens": 2318,
+                "output_tokens": 7677,
+                "reasoning_output_tokens": 6532
+              },
+              "gateway_credit": 2.18,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12967"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12989"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.12993"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.13129"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.13174"
+                },
+                {
+                  "code": "invalid_paper_result",
+                  "paper_id": "2612.13368"
+                }
+              ],
+              "notices": [
+                "wrapped_api_result_array",
+                "nested_api_result_fields"
+              ]
+            }
+          ]
+        }
+      ],
+      "repeat": "b",
+      "schema_prompt": false
+    },
+    {
+      "workers": 2,
+      "schema_prompt": true,
+      "wall_seconds": 133.865,
+      "requested_count": 24,
+      "completed_count": 23,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:25:58.592227+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 50.408,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 256,
+                "input_tokens": 2916,
+                "output_tokens": 5255,
+                "reasoning_output_tokens": 4165
+              },
+              "gateway_credit": 1.66,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": []
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:25:58.596036+00:00",
+              "status": "partial",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 34.648,
+              "requested_count": 6,
+              "completed_count": 5,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 0,
+                "input_tokens": 2989,
+                "output_tokens": 7048,
+                "reasoning_output_tokens": 6153
+              },
+              "gateway_credit": 2.19,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [
+                {
+                  "code": "missing_paper",
+                  "paper_id": "2612.12453"
+                }
+              ],
+              "notices": []
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:26:33.320597+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 99.067,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 512,
+                "input_tokens": 2389,
+                "output_tokens": 9940,
+                "reasoning_output_tokens": 8831
+              },
+              "gateway_credit": 2.93,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": []
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:26:49.075445+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 79.487,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 512,
+                "input_tokens": 2534,
+                "output_tokens": 7870,
+                "reasoning_output_tokens": 6869
+              },
+              "gateway_credit": 2.36,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": []
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "completed_count": 24,
+        "wall_seconds": 11.658,
+        "attempts": [
+          {
+            "call_id": 2,
+            "started_at": "2026-12-10T02:29:27.608279+00:00",
+            "status": "complete",
+            "http_status": 200,
+            "reported_model": "deepseek-v4.1-flash",
+            "elapsed_seconds": 11.613,
+            "requested_count": 1,
+            "completed_count": 1,
+            "usage": {
+              "cache_write_input_tokens": 0,
+              "cached_input_tokens": 0,
+              "input_tokens": 900,
+              "output_tokens": 877,
+              "reasoning_output_tokens": 635
+            },
+            "gateway_credit": 0.31,
+            "quota_status": "not_reported",
+            "finish_reason": "stop",
+            "errors": [],
+            "notices": []
+          }
+        ]
+      },
+      "repeat": "a"
+    },
+    {
+      "workers": 4,
+      "schema_prompt": true,
+      "wall_seconds": 91.228,
+      "requested_count": 24,
+      "completed_count": 24,
+      "groups": [
+        {
+          "paper_ids": [
+            "2612.11727",
+            "2612.11728",
+            "2612.11733",
+            "2612.11765",
+            "2612.11802",
+            "2612.11855"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:28:12.561025+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 91.111,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2560,
+                "input_tokens": 2916,
+                "output_tokens": 9521,
+                "reasoning_output_tokens": 8385
+              },
+              "gateway_credit": 2.71,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": []
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12150",
+            "2612.12170",
+            "2612.12253",
+            "2612.12358",
+            "2612.12453",
+            "2612.12468"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:28:12.574005+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 27.989,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2944,
+                "input_tokens": 2989,
+                "output_tokens": 5732,
+                "reasoning_output_tokens": 4711
+              },
+              "gateway_credit": 1.62,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": []
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12700",
+            "2612.12701",
+            "2612.12702",
+            "2612.12718",
+            "2612.12722",
+            "2612.12789"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:28:12.571163+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 70.065,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2048,
+                "input_tokens": 2389,
+                "output_tokens": 7446,
+                "reasoning_output_tokens": 6244
+              },
+              "gateway_credit": 2.12,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": []
+            }
+          ]
+        },
+        {
+          "paper_ids": [
+            "2612.12967",
+            "2612.12989",
+            "2612.12993",
+            "2612.13129",
+            "2612.13174",
+            "2612.13368"
+          ],
+          "attempts": [
+            {
+              "call_id": 1,
+              "started_at": "2026-12-10T02:28:12.574457+00:00",
+              "status": "complete",
+              "http_status": 200,
+              "reported_model": "deepseek-v4.1-flash",
+              "elapsed_seconds": 56.367,
+              "requested_count": 6,
+              "completed_count": 6,
+              "usage": {
+                "cache_write_input_tokens": 0,
+                "cached_input_tokens": 2304,
+                "input_tokens": 2534,
+                "output_tokens": 5687,
+                "reasoning_output_tokens": 4501
+              },
+              "gateway_credit": 1.62,
+              "quota_status": "not_reported",
+              "finish_reason": "stop",
+              "errors": [],
+              "notices": []
+            }
+          ]
+        }
+      ],
+      "repeat": "a"
+    }
+  ],
+  "default_cli_smoke": {
+    "paper_id": "2612.11728",
+    "completed_count": 1,
+    "attempt": {
+      "call_id": 1,
+      "status": "complete",
+      "http_status": 200,
+      "reported_model": "deepseek-v4.1-flash",
+      "elapsed_seconds": 23.124,
+      "requested_count": 1,
+      "completed_count": 1,
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 0,
+        "input_tokens": 779,
+        "output_tokens": 2994,
+        "reasoning_output_tokens": 2478
+      },
+      "gateway_credit": 0.9,
+      "quota_status": "not_reported",
+      "finish_reason": "stop",
+      "errors": [],
+      "notices": []
+    }
+  }
+}

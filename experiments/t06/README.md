@@ -60,6 +60,6 @@ diff -u experiments/t06/results.json /tmp/scholarradar-t06-results.json
 
 ```bash
 python3 -m scholarradar.batch run /tmp/scholarradar-t06-papers.json \
-  --database data/t06-luna.sqlite3 --timeout 300 \
+  --backend luna --database data/t06-luna.sqlite3 --timeout 300 \
   --task-file experiments/t06/task.txt --schema-file experiments/t06/schema.json
 ```

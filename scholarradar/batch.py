@@ -1,12 +1,14 @@
-"""Run a paper batch using the signed-in Codex CLI and checkpoint each result."""
+"""Read a batch of papers and checkpoint each validated result."""
 
 import argparse
 from collections import Counter
-from contextlib import closing, contextmanager
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack, closing, contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 import fcntl
 from hashlib import sha256
+from http.client import HTTPException
 import json
 import math
 import os
@@ -16,12 +18,19 @@ import sqlite3
 import subprocess
 from tempfile import TemporaryDirectory
 import time
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from jsonschema import Draft202012Validator, SchemaError
 
 
 MODEL = "gpt-6-luna"
 EFFORT = "low"
+DEFAULT_BACKEND = "deepseek"
+DEEPSEEK_MODEL = "cn:deepseek-v4.1-flash"
+DEEPSEEK_BASE_URL = "http://127.0.0.1:7863/v1"
+DEEPSEEK_BATCH_SIZE = 6
+DEEPSEEK_WORKERS = 2
 DEFAULT_TASK = (
     "For each paper, summarize the research question and contribution, identify the "
     "mechanism if supported (otherwise null), and list limitations. Each string in "
@@ -259,11 +268,15 @@ def _parse_events(stdout, report):
 def _accepted_results(final_text, papers, validator, report):
     try:
         document = _decode(final_text)
-        rows = document["results"]
-        if set(document) != {"results"} or not isinstance(rows, list):
-            raise ValueError("Invalid response envelope")
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError):
         return _abort(report, "invalid_response")
+    return _validate_results(document, papers, validator, report)
+
+
+def _validate_results(document, papers, validator, report):
+    if not isinstance(document, dict) or set(document) != {"results"} or not isinstance(document["results"], list):
+        return _abort(report, "invalid_response")
+    rows = document["results"]
 
     requested = {paper.paper_id: paper for paper in papers}
     counts = Counter(row.get("paper_id") for row in rows
@@ -311,13 +324,17 @@ def _accepted_results(final_text, papers, validator, report):
     return accepted
 
 
-def _run_codex(papers, reference_context, configuration, validator, report, timeout):
-    env = {key: value for key, value in os.environ.items() if key in ENV_NAMES}
-    instruction = configuration["instruction"]
+def _paper_payload(papers, reference_context):
     payload = _json({"papers": [asdict(paper) for paper in papers],
                      "reference_context": reference_context})
     # Keep delimiter-like paper text encoded in its JSON string.
-    payload = payload.replace("<", "\\u003c").replace(">", "\\u003e")
+    return payload.replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def _run_codex(papers, reference_context, configuration, validator, report, timeout):
+    env = {key: value for key, value in os.environ.items() if key in ENV_NAMES}
+    instruction = configuration["instruction"]
+    payload = _paper_payload(papers, reference_context)
     started = time.monotonic()
     with TemporaryDirectory(prefix="scholarradar-codex-") as workspace:
         Path(workspace, "schema.json").write_text(
@@ -362,6 +379,119 @@ def _run_codex(papers, reference_context, configuration, validator, report, time
     return _accepted_results(text, papers, validator, report)
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _deepseek_envelope(content, report):
+    # WB2API can return flat rows despite the requested JSON Schema.
+    if isinstance(content, str):
+        fenced = re.fullmatch(r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*", content, re.DOTALL | re.IGNORECASE)
+        if fenced:
+            content = fenced[1]
+            report["notices"].append("removed_api_json_fence")
+    try:
+        decoded = _decode(content)
+    except (ValueError, TypeError):
+        return None
+    if isinstance(decoded, list):
+        decoded = {"results": decoded}
+        report["notices"].append("wrapped_api_result_array")
+    if not isinstance(decoded, dict) or set(decoded) != {"results"} or not isinstance(decoded["results"], list):
+        return decoded
+    rows = []
+    for row in decoded["results"]:
+        if isinstance(row, dict) and "paper_id" in row and "result" not in row:
+            rows.append({"paper_id": row["paper_id"],
+                         "result": {field: value for field, value in row.items() if field != "paper_id"}})
+        else:
+            rows.append(row)
+    if rows != decoded["results"]:
+        report["notices"].append("nested_api_result_fields")
+    return {"results": rows}
+
+
+def _run_deepseek(papers, reference_context, configuration, validator, report, timeout):
+    key = os.environ.get("WB2API_KEY", "").strip()
+    if not key:
+        return _abort(report, "wb2api_key_required")
+    schema = _envelope_schema(configuration["schema"])
+    request = Request(
+        configuration["base_url"] + "/chat/completions",
+        data=_json({
+            "model": configuration["model"],
+            "messages": [
+                {"role": "system", "content": configuration["instruction"]},
+                {"role": "user", "content": _paper_payload(papers, reference_context)},
+            ],
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": "paper_batch", "strict": True,
+                "schema": schema,
+            }},
+        }).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    opener = build_opener(ProxyHandler({}), _NoRedirect())
+    started = time.monotonic()
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            report["http_status"] = response.status
+            completion = _decode(response.read().decode("utf-8"))
+    except HTTPError as error:
+        error.close()
+        report["http_status"] = error.code
+        if error.code == 429:
+            report["quota_status"] = "rate_limited"
+            return _abort(report, "rate_limited")
+        return _abort(report, "api_http_error")
+    except TimeoutError:
+        return _abort(report, "timeout")
+    except URLError as error:
+        if isinstance(error.reason, TimeoutError):
+            return _abort(report, "timeout")
+        return _abort(report, "api_connection_failed")
+    except (OSError, HTTPException):
+        return _abort(report, "api_connection_failed")
+    except ValueError:
+        return _abort(report, "invalid_api_response")
+    finally:
+        report["elapsed_seconds"] = round(time.monotonic() - started, 3)
+
+    try:
+        usage = completion.get("usage") or {}
+        details = usage.get("completion_tokens_details") or {}
+        for field, value in (
+            ("input_tokens", usage.get("prompt_tokens")),
+            ("output_tokens", usage.get("completion_tokens")),
+            ("cached_input_tokens", usage.get("prompt_cache_hit_tokens")),
+            ("cache_write_input_tokens", usage.get("prompt_cache_write_tokens")),
+            ("reasoning_output_tokens", usage.get("completion_thinking_tokens", details.get("reasoning_tokens"))),
+        ):
+            if type(value) is int and value >= 0:
+                report["usage"][field] = value
+        credit = usage.get("credit")
+        if type(credit) in (int, float) and math.isfinite(credit) and credit >= 0:
+            report["gateway_credit"] = credit
+        model = completion["model"]
+        if not isinstance(model, str):
+            return _abort(report, "invalid_api_response")
+        report["reported_model"] = model
+        if model not in (configuration["model"], configuration["model"].removeprefix("cn:")):
+            return _abort(report, "model_mismatch")
+        choice, = completion["choices"]
+        report["finish_reason"] = choice["finish_reason"]
+        if choice["finish_reason"] != "stop":
+            return _abort(report, "incomplete_completion")
+        message = choice["message"]
+        if message.get("tool_calls") or message.get("function_call"):
+            return _abort(report, "unexpected_tool_call")
+        content = message["content"]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return _abort(report, "invalid_api_response")
+    return _validate_results(_deepseek_envelope(content, report), papers, validator, report)
+
+
 @contextmanager
 def _locked_store(database):
     database = Path(database).resolve()
@@ -389,13 +519,17 @@ def _recover_interrupted(store):
 def run_batch(
     papers: list[Paper], database: Path, *, task: str = DEFAULT_TASK,
     result_schema: dict | None = None, timeout: float = 180, reference_context: str = "",
+    backend: str = DEFAULT_BACKEND, batch_size: int | None = None, workers: int | None = None,
+    schema_prompt: bool = True,
 ) -> dict:
-    """Analyze pending inputs in one call and return a row for every supplied paper.
+    """Analyze pending inputs and return a row for every supplied paper.
 
     Re-run with the same inputs to resume. A completed result is reused only for
     the same paper content, version and analysis configuration. The caller owns
     the trusted task and schema. Supply common comparison evidence as fixed,
     untrusted reference context to keep that evidence available across retries.
+    DeepSeek also receives the output schema in its system message unless
+    schema_prompt is disabled for a byte-for-byte prompt comparison.
     Model results are data.
     """
     if not math.isfinite(timeout) or timeout <= 0:
@@ -416,9 +550,32 @@ def run_batch(
     if not isinstance(result_schema, dict) or result_schema.get("type") != "object":
         raise ValueError("The per-paper result schema must describe an object")
     validator = Draft202012Validator(result_schema)
-    configuration = {"model": MODEL, "reasoning_effort": EFFORT, "auth": "chatgpt",
-                     "instruction": INSTRUCTIONS + task, "schema": result_schema,
-                     "reference_context_sha256": _digest(reference_context)}
+    instruction = INSTRUCTIONS + task
+    if backend == "luna":
+        runner = _run_codex
+        # Preserve cache keys written by the original Luna runner.
+        configuration = {"model": MODEL, "reasoning_effort": EFFORT, "auth": "chatgpt"}
+    elif backend == "deepseek":
+        runner = _run_deepseek
+        configuration = {"model": DEEPSEEK_MODEL, "base_url": DEEPSEEK_BASE_URL,
+                         "auth": "wb2api", "response_format": "json_schema"}
+        if schema_prompt:
+            configuration["schema_prompt"] = True
+            instruction += (
+                "\n\nSerialization: output only one JSON object with the structure below. "
+                "Include every requested paper_id. Use exactly the specified keys and values. "
+                "Use null for an unavailable nullable field.\n" + _json(_envelope_schema(result_schema))
+            )
+    else:
+        raise ValueError(f"Unknown backend: {backend}")
+    if batch_size is None:
+        batch_size = DEEPSEEK_BATCH_SIZE if backend == "deepseek" else max(1, len(papers))
+    if workers is None:
+        workers = DEEPSEEK_WORKERS if backend == "deepseek" else 1
+    if any(type(limit) is not int or limit < 1 for limit in (batch_size, workers)):
+        raise ValueError("Batch size and workers must be positive integers")
+    configuration.update(instruction=instruction, schema=result_schema,
+                         reference_context_sha256=_digest(reference_context))
     configuration_hash = _digest(configuration)
     entries = {}
     for paper in papers:
@@ -426,7 +583,7 @@ def run_batch(
         entries[paper.paper_id] = {"paper_id": paper.paper_id, "version": paper.version,
                                   "input_sha256": input_hash, "cache_key": _digest([input_hash, configuration_hash])}
 
-    with _locked_store(database) as store:
+    with _locked_store(database) as store, ExitStack() as active:
         with store:
             _recover_interrupted(store)
         results = {}
@@ -439,17 +596,11 @@ def run_batch(
                 pending.append(paper)
             else:
                 results[paper.paper_id] = (row[0], json.loads(row[1]))
-        attempt = None
-        if pending:
-            requested = [entries[paper.paper_id] for paper in pending]
-            with store:
-                cursor = store.execute(
-                    "INSERT INTO batch_calls (started_at, configuration, requested) VALUES (?, ?, ?)",
-                    (datetime.now(UTC).isoformat(), _json(configuration), _json(requested)),
-                )
-                call_id = cursor.lastrowid
-            attempt = _attempt_report(call_id, [paper.paper_id for paper in pending])
-            accepted = _run_codex(pending, reference_context, configuration, validator, attempt, timeout)
+        attempts = []
+        pending_calls = {}
+
+        def checkpoint(attempt, accepted):
+            call_id = attempt["call_id"]
             with store:
                 for paper_id, result in accepted.items():
                     store.execute("INSERT INTO paper_results VALUES (?, ?, ?)",
@@ -457,15 +608,40 @@ def run_batch(
                     results[paper_id] = (call_id, result)
                 store.execute("UPDATE batch_calls SET report = ? WHERE id = ?", (_json(attempt), call_id))
 
+        pool = None
+        if workers > 1 and len(pending) > batch_size:
+            pool = active.enter_context(ThreadPoolExecutor(max_workers=workers))
+        futures = {}
+        for offset in range(0, len(pending), batch_size):
+            group = pending[offset:offset + batch_size]
+            paper_ids = [paper.paper_id for paper in group]
+            requested = [entries[paper_id] for paper_id in paper_ids]
+            with store:
+                cursor = store.execute(
+                    "INSERT INTO batch_calls (started_at, configuration, requested) VALUES (?, ?, ?)",
+                    (datetime.now(UTC).isoformat(), _json(configuration), _json(requested)),
+                )
+                call_id = cursor.lastrowid
+            attempt = _attempt_report(call_id, paper_ids)
+            attempts.append(attempt)
+            pending_calls.update(dict.fromkeys(paper_ids, call_id))
+            arguments = (group, reference_context, configuration, validator, attempt, timeout)
+            if pool is None:
+                checkpoint(attempt, runner(*arguments))
+            else:
+                futures[pool.submit(runner, *arguments)] = attempt
+        for future in as_completed(futures):
+            checkpoint(futures[future], future.result())
+
     rows = []
     for paper_id, entry in entries.items():
-        call_id, result = results.get(paper_id, (attempt["call_id"] if attempt else None, None))
+        call_id, result = results.get(paper_id, (pending_calls.get(paper_id), None))
         rows.append({**entry, "status": "completed" if paper_id in results else "pending",
                      "call_id": call_id, "result": result})
     return {"requested_count": len(papers), "completed_count": len(results),
             "coverage": len(results) / len(papers) if papers else 1.0,
             "pending_paper_ids": [paper_id for paper_id in entries if paper_id not in results],
-            "papers": rows, "attempt": attempt}
+            "papers": rows, "attempt": attempts[-1] if attempts else None, "attempts": attempts}
 
 
 def read_attempts(database: Path) -> list[dict]:
@@ -496,6 +672,10 @@ def main():
     run.add_argument("--schema-file", type=Path, help="Trusted per-paper JSON Schema")
     run.add_argument("--context-file", type=Path, help="Fixed, untrusted comparison evidence")
     run.add_argument("--timeout", type=float, default=180)
+    run.add_argument("--backend", choices=("deepseek", "luna"), default=DEFAULT_BACKEND,
+                     help="Use DeepSeek via WB2API_KEY (default) or Codex Luna via ChatGPT login")
+    run.add_argument("--batch-size", type=int, help="Maximum papers per model request")
+    run.add_argument("--workers", type=int, help="Maximum simultaneous model requests")
     history = commands.add_parser("history", help="Show the call log as JSON")
     history.add_argument("--database", type=Path, default=Path("data/batches.sqlite3"))
     args = parser.parse_args()
@@ -508,13 +688,14 @@ def main():
             raise ValueError("The input file must contain a JSON array of papers")
         papers = [Paper(**paper) for paper in source]
         result = run_batch(
-            papers, args.database, timeout=args.timeout,
+            papers, args.database, timeout=args.timeout, backend=args.backend,
+            batch_size=args.batch_size, workers=args.workers,
             task=args.task_file.read_text(encoding="utf-8") if args.task_file else DEFAULT_TASK,
             result_schema=_decode(args.schema_file.read_text(encoding="utf-8")) if args.schema_file else None,
             reference_context=args.context_file.read_text(encoding="utf-8") if args.context_file else "",
         )
         print(_json(result))
-        return int(bool(result["attempt"] and result["attempt"]["status"] != "complete"))
+        return int(any(attempt["status"] != "complete" for attempt in result["attempts"]))
     except (ValueError, OSError, TypeError, SchemaError, sqlite3.Error) as error:
         parser.exit(2, f"Batch input or storage error: {error}\n")
 

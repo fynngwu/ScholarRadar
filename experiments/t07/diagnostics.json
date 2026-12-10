@@ -1,0 +1,267 @@
+{
+  "models_probe": {
+    "path": "/v1/models",
+    "listed_id": "cn:deepseek-v4.1-flash"
+  },
+  "format_probes": [
+    {
+      "scope": "one boolean",
+      "json_schema": "HTTP 200",
+      "json_object": "HTTP 200",
+      "gateway_credit_sum": 0.02
+    },
+    {
+      "scope": "one frozen abstract",
+      "outcome": "flat JSON array returned under json_schema",
+      "output_tokens": 1427
+    },
+    {
+      "scope": "six frozen abstracts during a two-worker repeat",
+      "outcome": "client socket timeout; gateway usage unavailable",
+      "timeout_seconds": 125
+    }
+  ],
+  "requests_before_shape_normalization": [
+    {
+      "test": "47-paper same-prompt request",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T01:57:52.349068+00:00",
+          "status": "failed",
+          "http_status": 200,
+          "reported_model": "deepseek-v4.1-flash",
+          "elapsed_seconds": 245.807,
+          "requested_count": 47,
+          "completed_count": 0,
+          "usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 0,
+            "input_tokens": 16199,
+            "output_tokens": 30859,
+            "reasoning_output_tokens": 23152
+          },
+          "gateway_credit": 9.81,
+          "quota_status": "not_reported",
+          "finish_reason": "stop",
+          "errors": [
+            {
+              "code": "invalid_response"
+            }
+          ],
+          "notices": []
+        }
+      ]
+    },
+    {
+      "test": "initial split with up to 12 papers per call",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T02:02:22.844996+00:00",
+          "status": "failed",
+          "http_status": 200,
+          "reported_model": "deepseek-v4.1-flash",
+          "elapsed_seconds": 79.85,
+          "requested_count": 12,
+          "completed_count": 0,
+          "usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 0,
+            "input_tokens": 4481,
+            "output_tokens": 15166,
+            "reasoning_output_tokens": 12736
+          },
+          "gateway_credit": 4.58,
+          "quota_status": "not_reported",
+          "finish_reason": "stop",
+          "errors": [
+            {
+              "code": "invalid_response"
+            }
+          ],
+          "notices": []
+        }
+      ]
+    },
+    {
+      "test": "initial split with up to 12 papers per call",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T02:02:22.857161+00:00",
+          "status": "failed",
+          "http_status": 200,
+          "reported_model": "deepseek-v4.1-flash",
+          "elapsed_seconds": 55.515,
+          "requested_count": 12,
+          "completed_count": 0,
+          "usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 0,
+            "input_tokens": 4616,
+            "output_tokens": 12408,
+            "reasoning_output_tokens": 10276
+          },
+          "gateway_credit": 3.81,
+          "quota_status": "not_reported",
+          "finish_reason": "stop",
+          "errors": [
+            {
+              "code": "invalid_response"
+            }
+          ],
+          "notices": []
+        }
+      ]
+    },
+    {
+      "test": "initial split with up to 12 papers per call",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T02:02:22.860830+00:00",
+          "status": "failed",
+          "http_status": 200,
+          "reported_model": "deepseek-v4.1-flash",
+          "elapsed_seconds": 90.695,
+          "requested_count": 12,
+          "completed_count": 0,
+          "usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 0,
+            "input_tokens": 4138,
+            "output_tokens": 16748,
+            "reasoning_output_tokens": 14531
+          },
+          "gateway_credit": 5,
+          "quota_status": "not_reported",
+          "finish_reason": "stop",
+          "errors": [
+            {
+              "code": "invalid_response"
+            }
+          ],
+          "notices": []
+        }
+      ]
+    },
+    {
+      "test": "initial split with up to 12 papers per call",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T02:02:22.860529+00:00",
+          "status": "failed",
+          "http_status": 200,
+          "reported_model": "deepseek-v4.1-flash",
+          "elapsed_seconds": 51.613,
+          "requested_count": 11,
+          "completed_count": 0,
+          "usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 0,
+            "input_tokens": 4014,
+            "output_tokens": 9516,
+            "reasoning_output_tokens": 7871
+          },
+          "gateway_credit": 2.96,
+          "quota_status": "not_reported",
+          "finish_reason": "stop",
+          "errors": [
+            {
+              "code": "invalid_response"
+            }
+          ],
+          "notices": []
+        }
+      ]
+    },
+    {
+      "test": "abandoned initial serial timing",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T02:01:58.512702+00:00",
+          "status": "failed",
+          "http_status": 200,
+          "reported_model": "deepseek-v4.1-flash",
+          "elapsed_seconds": 80.361,
+          "requested_count": 6,
+          "completed_count": 0,
+          "usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 0,
+            "input_tokens": 2700,
+            "output_tokens": 8662,
+            "reasoning_output_tokens": 7345
+          },
+          "gateway_credit": 2.63,
+          "quota_status": "not_reported",
+          "finish_reason": "stop",
+          "errors": [
+            {
+              "code": "invalid_response"
+            }
+          ],
+          "notices": []
+        }
+      ]
+    },
+    {
+      "test": "abandoned initial serial timing",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T02:03:18.926059+00:00",
+          "status": "failed",
+          "http_status": 200,
+          "reported_model": "deepseek-v4.1-flash",
+          "elapsed_seconds": 40.99,
+          "requested_count": 6,
+          "completed_count": 0,
+          "usage": {
+            "cache_write_input_tokens": 0,
+            "cached_input_tokens": 128,
+            "input_tokens": 2773,
+            "output_tokens": 7092,
+            "reasoning_output_tokens": 6021
+          },
+          "gateway_credit": 2.18,
+          "quota_status": "not_reported",
+          "finish_reason": "stop",
+          "errors": [
+            {
+              "code": "invalid_response"
+            }
+          ],
+          "notices": []
+        }
+      ]
+    },
+    {
+      "test": "abandoned initial serial timing",
+      "calls": [
+        {
+          "call_id": 1,
+          "started_at": "2026-12-10T02:03:59.967460+00:00",
+          "status": "client_stopped_before_checkpoint",
+          "reported_model": null,
+          "elapsed_seconds": null,
+          "requested_count": 6,
+          "completed_count": 0,
+          "usage": {
+            "input_tokens": null,
+            "output_tokens": null,
+            "cached_input_tokens": null,
+            "cache_write_input_tokens": null,
+            "reasoning_output_tokens": null
+          },
+          "quota_status": "not_reported",
+          "errors": [],
+          "notices": []
+        }
+      ]
+    }
+  ]
+}

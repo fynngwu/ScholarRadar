@@ -1,12 +1,19 @@
+from functools import partial
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from threading import Barrier
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
-from scholarradar.batch import Paper, read_attempts, run_batch
+from scholarradar.batch import Paper, read_attempts, run_batch as analyze_batch
+
+
+run_batch = partial(analyze_batch, backend="luna")
 
 
 class BatchTests(unittest.TestCase):
@@ -206,11 +213,92 @@ class BatchTests(unittest.TestCase):
         paper_path = self.database.with_name("input.json")
         paper_path.write_text(json.dumps([vars(paper) for paper in self.papers]))
         output = StringIO()
-        with patch.object(sys, "argv", ["batch", "run", str(paper_path), "--database", str(self.database)]), \
+        with patch.object(sys, "argv", ["batch", "run", str(paper_path), "--database", str(self.database),
+                                        "--backend", "luna"]), \
                 patch("scholarradar.batch.subprocess.run", side_effect=[login(), completed(["A"])]), \
                 redirect_stdout(output):
             self.assertEqual(main(), 1)
         self.assertEqual(json.loads(output.getvalue())["pending_paper_ids"], ["B"])
+
+    def test_deepseek_validates_rows_resumes_and_never_reuses_luna_cache(self):
+        with patch("scholarradar.batch.subprocess.run", side_effect=[login(), completed(["A"])]):
+            luna = run_batch(self.papers[:1], self.database)
+
+        def response(paper_ids, model="deepseek-v4.1-flash", flat=False):
+            rows = [result_for(p) for p in paper_ids]
+            if flat:
+                content = "```json\n" + json.dumps([
+                    {"paper_id": row["paper_id"], **row["result"]} for row in rows
+                ]) + "\n```"
+            else:
+                content = json.dumps({"results": rows})
+            result = {"model": model, "choices": [{"finish_reason": "stop",
+                       "message": {"content": content}}],
+                      "usage": {"prompt_tokens": 99, "completion_tokens": 31, "credit": 0.02}}
+            stream = BytesIO(json.dumps(result).encode())
+            stream.status = 200
+            return stream
+
+        with patch.dict("os.environ", {"WB2API_KEY": "unit-test-key"}), \
+                patch("scholarradar.batch.build_opener") as build:
+            request = build.return_value.open
+            request.side_effect = [response(["A", "B"], "unexpected"), response(["A"], flat=True), response(["B"])]
+            wrong_model = analyze_batch(self.papers, self.database)
+            partial_result = analyze_batch(self.papers, self.database)
+            resumed = analyze_batch(self.papers, self.database)
+            cached = analyze_batch(self.papers, self.database)
+
+        self.assertEqual(wrong_model["attempt"]["errors"], [{"code": "model_mismatch"}])
+        self.assertEqual(partial_result["pending_paper_ids"], ["B"])
+        self.assertEqual(partial_result["attempt"]["notices"],
+                         ["removed_api_json_fence", "wrapped_api_result_array", "nested_api_result_fields"])
+        self.assertNotEqual(luna["papers"][0]["cache_key"], resumed["papers"][0]["cache_key"])
+        self.assertEqual(resumed["completed_count"], 2)
+        self.assertEqual(resumed["attempt"]["gateway_credit"], 0.02)
+        self.assertEqual(resumed["attempt"]["usage"]["input_tokens"], 99)
+        self.assertIsNone(cached["attempt"])
+        self.assertEqual(request.call_count, 3)
+        sent = request.call_args.args[0]
+        self.assertEqual(sent.get_header("Authorization"), "Bearer unit-test-key")
+        body = json.loads(sent.data)
+        self.assertEqual(body["model"], "cn:deepseek-v4.1-flash")
+        self.assertEqual(body["response_format"]["type"], "json_schema")
+        self.assertIn("Serialization:", body["messages"][0]["content"])
+        self.assertEqual([p["paper_id"] for p in json.loads(body["messages"][1]["content"])["papers"]], ["B"])
+        self.assertNotIn("unit-test-key", json.dumps(read_attempts(self.database)))
+
+    def test_deepseek_reports_missing_key_and_http_rate_limit(self):
+        with patch.dict("os.environ", {}, clear=True), patch("scholarradar.batch.build_opener") as build:
+            result = analyze_batch(self.papers, self.database)
+            build.assert_not_called()
+        self.assertEqual(result["attempt"]["errors"], [{"code": "wb2api_key_required"}])
+        with patch.dict("os.environ", {"WB2API_KEY": "unit-test-key"}), \
+                patch("scholarradar.batch.build_opener") as build:
+            build.return_value.open.side_effect = HTTPError("http://localhost", 429, "", {}, None)
+            result = analyze_batch(self.papers, self.database)
+        self.assertEqual(result["attempt"]["http_status"], 429)
+        self.assertEqual(result["attempt"]["quota_status"], "rate_limited")
+        self.assertEqual(result["pending_paper_ids"], ["A", "B"])
+
+    def test_parallel_chunks_checkpoint_each_request_and_resume_only_missing_rows(self):
+        from scholarradar.batch import _validate_results
+
+        both_workers = Barrier(2)
+
+        def finish_one(papers, context, configuration, validator, report, timeout):
+            both_workers.wait(timeout=5)
+            rows = [result_for(p.paper_id) for p in papers if p.paper_id == "B"]
+            return _validate_results({"results": rows}, papers, validator, report)
+
+        with patch("scholarradar.batch._run_deepseek", side_effect=finish_one):
+            first = analyze_batch(self.papers, self.database, batch_size=1, workers=2)
+        self.assertEqual([call["status"] for call in first["attempts"]], ["failed", "complete"])
+        self.assertEqual([row["call_id"] for row in first["papers"]], [1, 2])
+        with patch("scholarradar.batch._run_deepseek", return_value={"A": result_for("A")["result"]}) as runner:
+            resumed = analyze_batch(self.papers, self.database, batch_size=1, workers=2)
+        self.assertEqual(resumed["completed_count"], 2)
+        self.assertEqual(runner.call_args.args[0], self.papers[:1])
+        self.assertEqual([row["call_id"] for row in resumed["papers"]], [3, 2])
 
 
 def login():

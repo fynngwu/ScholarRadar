@@ -73,7 +73,7 @@ def main():
         started = time.monotonic()
         selected = papers[start:start + size]
         result = run_batch(selected, database, task=task, result_schema=schema,
-                           reference_context=context, timeout=args.timeout)
+                           reference_context=context, timeout=args.timeout, backend="luna")
         result["runner_seconds"] = round(time.monotonic() - started, 3)
         for paper, row in zip(selected, result["papers"], strict=True):
             evidence = row["result"]["e"] if row["result"] else ""
