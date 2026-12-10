@@ -8,6 +8,16 @@ ScholarRadar 聚焦高质量科研思想的发现、积累与归纳。从前沿�
 
 Apple Silicon 机器使用 Python 3.12、Node.js 24 和 Poppler 26.08 安装项目依赖，SQLite FTS5 可用。46 项既有测试通过，React 前端通过类型检查和生产构建，FastAPI 健康端点返回 HTTP 200。开发服务使用独立的数据目录。Mac 上继续实测 DSF 论文阅读需要 WorkBuddy2API 网关及其本地凭据。Ubuntu 沿用原有 systemd 部署。 [本地开发步骤](deploy/README.md#本地开发macos-和-linux)
 
+## Scholar Inbox 真实 Digest 对齐
+
+实现 Playwright CLI 首次手动登录、仅本地保存状态、无头 Chromium 采集及逐篇 arXiv ID 对齐。在 Mac 上以真实会话验证分页、日期区间、历史回溯与持久化。对照工具复用现有筛选，支持读取生产归档的冻结排名，也可用公开 arXiv 真稿单独回放关键词基线。逐篇区分会议条目尚无可验证的 arXiv ID、主分类不在采集范围、首发批次不同、相关性门槛与入选配额。50 项测试通过。个人凭据、推荐列表和指标报告保存在本机。 [操作与验收说明](experiments/inbox-alignment/README.md)
+
+## Scholar Inbox 官方反馈数据复核
+
+官方数据仓库固定于 `92b0fac`。显式反馈实查 774,092 条，覆盖 13,352 位匿名用户和 303,413 个 arXiv ID，包含 452,434 条赞和 321,658 条踩。隐式交互 556,324 条。摘要标注覆盖 710 个 arXiv ID，其中 668 个出现在显式评价表，关联评价仅 5,545 条。正式离线验证需按精确 ID 补全文献元数据，以免把摘要标注子集的分布当成完整评价语料。代码发布包含 CSV 载入示例。 [固定版数据和载入脚本](https://github.com/avg-dev/scholar_inbox_datasets/tree/92b0fac32110b1243081476f69607cf51aa71ad4)
+
+现有 ScholarRadar 已接入 GTE-Large、加权逻辑回归与未交互负例抽样。论文中的 256 维 PCA、种子论文和决策边界主动学习可用真实评价继续检验。比较推荐能力时，应固定同一候选池，再单独计入 arXiv 日期窗口、主分类和配额对实际日报的影响。 [原论文 §§3.1、4.1](https://arxiv.org/html/2504.08385v1#S3.SS1) · [T09.3 偏好模型](experiments/t09-3-preferences/README.md)
+
 ## V1.0 网站与每日流水线
 
 部署了本机工作台、FastAPI、SQLite FTS5 目录、偏好训练和日任务定时器。12 月 9 日的真实发布批次完成 30 篇前沿、20 篇历史粗读与 2 篇 PDF 精读，形成 4 条思想、8 条逐页核验引句和 2 条可证伪假设。完整批次实测 11.35 Credit。已压缩后续精读输入，下一批需继续测量。 [验收与交接](HANDOFF.md)

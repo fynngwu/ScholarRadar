@@ -16,6 +16,10 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中积累可复用的�
 
 个性化推荐计划见 [路线图](ROADMAP.md)。真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T09 低成本粗读验证](experiments/t09/README.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
 
+## Scholar Inbox Digest 对照
+
+可用 Playwright CLI 首次手动登录 Scholar Inbox，再以无头 Chromium 逐页采集当前 Digest 或往期推荐。用官方 arXiv ID 对齐 ScholarRadar 的候选池和排序，生成逐篇去向、覆盖率、重合率和排序相关性。浏览器配置、登录状态、Digest 和详细对照都保存在本机的 `data/scholar-inbox/`。 [安装与复跑步骤](experiments/inbox-alignment/README.md)
+
 ## 本地论文向量与相似检索
 
 ```bash

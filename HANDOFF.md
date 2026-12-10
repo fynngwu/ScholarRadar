@@ -18,6 +18,7 @@ V1.0 工作台部署在本机，默认地址为 [ScholarRadar](http://127.0.0.1:
 
 ## 后续会话
 
+- MacBook 可以前台 Web 和独立数据目录接续开发。对齐脚本可读取 Ubuntu 日任务的 `source.json` 和 `metadata.json`，复算真实候选、入选及排序差异。当前会话和私有对照数据在 Mac 本地，回 Ubuntu 后可重新登录并获取 Digest。 [环境步骤](deploy/README.md#本地开发macos-和-linux) · [Digest 对齐](experiments/inbox-alignment/README.md)
 - 发生续跑时先查看 `/pipeline` 或日任务日志，按 arXiv 发布日读取归档，复用候选、粗读和思想归纳检查点。保留数据根目录即可迁移。 [历史阶段证据](PROGRESS.md)
 - 下一批有公告时核对 RSS、OpenAlex 覆盖、各阶段用量和实际 Credit。工作站的 Linux 用户服务本次保持原有登录策略。
 - 每个约 15 分钟的子任务在独立会话中实现或审查，交接记录修改范围、验收命令、实测结果与剩余项。单会话接近 200K tokens 时压缩上下文或使用新会话接续。
