@@ -1,0 +1,827 @@
+{
+  "completed_count": 47,
+  "coverage": 1.0,
+  "papers": [
+    {
+      "cache_key": "11c91da5d11ad8db0fdea1a26edc1abd3e42890468c25cfc1553771504e6fa3b",
+      "call_id": 1,
+      "input_sha256": "eea277fca7028a2a783b1f8aa3908a897cbeefe9d6a8695221200f4c5ea69322",
+      "paper_id": "2612.11727",
+      "result": {
+        "evidence": "the risk-optimal depth is",
+        "mechanism": "分析选择性状态空间递归的特征秩、奇异值间隔与签名能量衰减，并据此建立风险界和深度选择规律。",
+        "reason": "与序列模型和算法配置直接相关，值得优先核查有限尺度实验与理论风险界之间的差距。",
+        "transfer": "可在 TSP/CVRP 的序列决策模型中检验深度随样本量变化是否呈对数除以对数对数规律，条件是模型采用相近的递归特征结构。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "b08aa5b456915f963d47e4ad142815ba107f1e42e497350214fec9dfeaabac5c",
+      "call_id": 1,
+      "input_sha256": "3eb0d305d69b50e0caa698ff821e395720055392dfb1fe2324a06872344922b9",
+      "paper_id": "2612.11728",
+      "result": {
+        "evidence": "only the vector operands cross",
+        "mechanism": "将 PETSc 设备稀疏矩阵保留在 PETSc 中，通过 DLPack 传递向量，并以矩阵乘法和转置乘法实现前向与反向传播。",
+        "reason": "稀疏算子零拷贝和缓存包装器有具体实现证据，适合关注异构计算者查阅。",
+        "transfer": "可将此接口模式用于组合优化求解器中的稀疏约束算子，并测量包装器缓存对端到端耗时的影响，条件是两侧能共享兼容设备指针和流语义。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "9b6464c732c230924fc58d72d3d64c74addeefa0bdba4d7359e2673da7b0fbf4",
+      "call_id": 1,
+      "input_sha256": "82c797cc9a81fc79c899f4f26734a466fcb6966bfc212fc4c6d7be3c26b7d1f6",
+      "paper_id": "2612.11733",
+      "result": {
+        "evidence": "Scale returns 3.56 points/GB",
+        "mechanism": "在统一预算下交叉比较模型规模、适配器位置、微调方法、秩和精度，并用校正显著性检验及硬件剖析评估决策效应。",
+        "reason": "研究对象是语言模型微调而非组合优化，跨域配置启发有限，且结论受模型、任务和预算范围约束。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "d3838ff6a6ecded3d699d16545ff228c69a0f6bad00a8da7668f913541116958",
+      "call_id": 1,
+      "input_sha256": "d78cc4834cdaa0c52e5a3822caee8ad43aad85645aa55cfd991fa5b97d373bc0",
+      "paper_id": "2612.11765",
+      "result": {
+        "evidence": "no trajectory contains a post-route measurement",
+        "mechanism": "对六次本地智能体 RTL 优化运行进行证据审计，追踪候选设计、工具失败、功能检查和后布局布线结果。",
+        "reason": "PCB 布局布线相关性较强，但单一小型 RTL 设计且智能体未看到后布线指标，因果证据薄弱。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "c93756c3f618c44accda87dc74ce046441c389b6850744b7c7228a797640b55b",
+      "call_id": 1,
+      "input_sha256": "088ece309753bf30f5eab3e1d2266ac51973b7b33086e7a487abc7b804b9b7d5",
+      "paper_id": "2612.11802",
+      "result": {
+        "evidence": "Lost games are searched a second time",
+        "mechanism": "先用无网络搜索对局预训练，再与固定对手混合训练，并对失利棋局再次搜索以训练终极井字棋智能体。",
+        "reason": "有搜索增强自我博弈的具体做法，但只针对棋类且评估对局数量较少，不足以判断组合优化迁移价值。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "5628bf47efd446bfb7a71159795e7e6cef06bef0e0ec8918a9e7f0284854178a",
+      "call_id": 1,
+      "input_sha256": "76a64b5d5ec1adccb0fee8035f7c0773e1899b195a88e012ef71125ba7fef69b",
+      "paper_id": "2612.11855",
+      "result": {
+        "evidence": "design a truncated parameterized primal-dual",
+        "mechanism": "通过组件指示变量构造线性规划松弛，并设计处理多组件关键事件并列情况的截断参数化原始对偶算法。",
+        "reason": "给出预算森林问题的 2-近似及覆盖问题改进，适合查阅原始对偶设计与事件处理细节。",
+        "transfer": "可检验把组件事件并列分类用于带容量或罚项的路由森林局部修复，条件是目标仍能表达为预算约束下的组件收益与代价。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "5df5863dadf46bbe98435c3714488481b00e5a4478bfcf0af08aa816eebe693a",
+      "call_id": 1,
+      "input_sha256": "d833d08a6e98c33e4330f491c1d756ec905632d7c62f9d9cdff7dbf5e8d09b9a",
+      "paper_id": "2612.11873",
+      "result": {
+        "evidence": "materialize-then-project",
+        "mechanism": "综述将策略优化归纳为先按指数优势重加权锚策略形成非参数目标，再用加权最大似然将参数策略投影到目标上。",
+        "reason": "这是深度强化学习 EM 方法综述，对优化算法设计提供概念框架，但用途偏背景梳理而非直接算法证据。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "0c798f4df74b81138edb525ba7d9c9caba5410a18f7bc7e38f197fb0ca96454a",
+      "call_id": 1,
+      "input_sha256": "ce56b5f983deaedabecf3229055215fb43eb418ebe41560500993024dbf47716",
+      "paper_id": "2612.11962",
+      "result": {
+        "evidence": "build rules from scratch via local search",
+        "mechanism": "结合数学优化与进化计算，从头以局部搜索构造规则，并在一次运行中求出准确率与多个复杂度目标的模型前沿。",
+        "reason": "局部搜索与多目标前沿对组合优化直接相关，结果覆盖多数据集且包含大规模训练速度比较。",
+        "transfer": "可将从头构造候选解并维护精度复杂度前沿的方式用于多目标 TSP/CVRP 启发式，条件是能定义增量评估且搜索邻域可控。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "9bada0ecd3a22173c529e08b11c85d771f2471022feb1af71992351b2196f4bd",
+      "call_id": 1,
+      "input_sha256": "83c35e5f7dc0a4aa90b3c2fbc613a3554f70026249519f35b520679dc4443d73",
+      "paper_id": "2612.12019",
+      "result": {
+        "evidence": "deterministic $(4+\\varepsilon)$-approximation",
+        "mechanism": "针对滑动窗口 k-center 给出确定性近似算法，并建立空间需求下界以证明近似与空间权衡的紧致性。",
+        "reason": "属于流式几何聚类理论，摘要未显示与目标领域直接的方法联系。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "b1fdfa01e2493313a2c45cd83e0e2b12e8f8069dc9ed2cc66d257467d914e34e",
+      "call_id": 1,
+      "input_sha256": "445b991377d4782cf42827223f351f4968651ae9301d58a9e5167aa6703ede7d",
+      "paper_id": "2612.12054",
+      "result": {
+        "evidence": "maintain averages of squared distances",
+        "mechanism": "利用嵌套点集最小包围球的几何不等式确定最优近似界，并通过可在删除下保持有效且可组合的平方距离均值构造动态数据结构。",
+        "reason": "动态维护与数据结构方法具体，但核心是高维几何包围球，与所关注的路由问题间接相关。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "9e44422d7b77d9e97344211e6147665ca26e76f8910687dfe61fa7cdb649628e",
+      "call_id": 1,
+      "input_sha256": "384723e2d781f835542bb9b4790c074f5510b97f89ea8cf1bec7e9e6fbe35deb",
+      "paper_id": "2612.12105",
+      "result": {
+        "evidence": "new local-search based algorithms",
+        "mechanism": "把图增强目标关联到列子集选择的列向变体，并为这些变体设计局部搜索算法以获得近似保证。",
+        "reason": "局部搜索用于图优化且具有近似保证，值得查看其邻域设计及保证如何传递至图目标。",
+        "transfer": "可检验列子集选择式局部搜索是否能为路由邻接或候选边筛选构造小型候选池，条件是相似性目标能用矩阵列近似表达。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "80bab7bac70e2f84982a0da24e3781f8ad7e105c44e31f5f29beaedb6286de64",
+      "call_id": 1,
+      "input_sha256": "0ba417237a01b4fc4c64d4cebb7d37e6fa1b9dc520fdd772263fabf0bf08ea43",
+      "paper_id": "2612.12144",
+      "result": {
+        "evidence": "three new heuristics with different cost-quality tradeoffs",
+        "mechanism": "针对最大缺陷边双团提出两种确定性启发式和一种蚁群优化启发式，并用图约简减少搜索规模。",
+        "reason": "有组合图搜索和预处理约简的具体方案，但摘要报告的优势集中在特定参数区间。",
+        "transfer": "可在稀疏路由候选图上检验公共邻居式约简与蚁群搜索的组合效果，条件是问题可转写为带缺失边容忍度的子图选择。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "1a8ac5361b9082e847b14b925c9b1cabe22f9a051120c09af528a5bc184fbbb5",
+      "call_id": 1,
+      "input_sha256": "b5dc03c5aab690d7dc430e9acf9a229993083ad354e36767c8a4c19c710130da",
+      "paper_id": "2612.12150",
+      "result": {
+        "evidence": "training continues on synthetic tables",
+        "mechanism": "在合成表格训练先验中污染上下文行而保持查询目标干净，使模型学习依据后验概率权衡干净与污染读取。",
+        "reason": "研究的是表格预测鲁棒性，与组合优化方法缺少直接关联。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "9133ab2d30857ca08d3487a27cec6502dea1fb4374bb51d7002c5d0c72316f3f",
+      "call_id": 1,
+      "input_sha256": "a2f85cdbcba30c8b0ce687fef939d9bc235f7241f83d0d3674b047e08261c9ea",
+      "paper_id": "2612.12170",
+      "result": {
+        "evidence": "each block takes its inputs from",
+        "mechanism": "将全模型稀疏掩码搜索拆成块级求解，让每块接收已压缩流的输入并拟合稠密模型输出，再对保留权重重优化。",
+        "reason": "块级误差补偿和离散掩码搜索具备算法发现及结构化优化价值，但实验证据限于神经网络压缩。",
+        "transfer": "可检验块级求解并将上游误差纳入输入的策略是否改善分块组合优化，条件是子问题可按有向依赖顺序分解。",
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "ebf60387043e37259c5ced79d43118d09980fc596186dd45ce92a00274489dee",
+      "call_id": 2,
+      "input_sha256": "91cecab75eb439ddba92049e2476fdf0d5a0e86b0b2b31b2df125e299b27792e",
+      "paper_id": "2612.12253",
+      "result": {
+        "evidence": "cumulative mortality risk is the product",
+        "mechanism": "该方法将累积死亡风险建模为健康排名函数与由生命表识别的人口水平因子的乘积，以校正幸存者调查中的健康选择偏差。",
+        "reason": "摘要报告了多种选择机制下的模拟优势及美国州际应用，但方法依赖跨人口共同的健康排名选择函数和已发表的风险比，建议优先阅读以核查这些假设及模拟适用范围。",
+        "transfer": "可检验地迁移到受存活选择影响的其他人群健康调查，使用生命表和对应健康指标的风险比实施校正，并比较校正前后的群体排序；前提是各群体共享健康排名选择函数。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "c99d5611139d66327472b7348d3150d22b8f6db6478e78b505a69cca7ff50df5",
+      "call_id": 1,
+      "input_sha256": "1edd752bb3578f76050a4ac269a0ac932f0766302d923f01e5e6c4ee3c49a49d",
+      "paper_id": "2612.12358",
+      "result": {
+        "evidence": "allocates stream length per group",
+        "mechanism": "通过两阶段离线校准按计算预算为各组分配随机计算流长度，并由硬件用操作数统计查表选择精度。",
+        "reason": "算法与硬件协同设计具体，但主要面向神经网络推理精度和随机计算，和目标优化领域距离较远。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "9305e3deaea58d1e8f26d23807d00d6c4d32dbcbc02794aefedfd6da86d52608",
+      "call_id": 1,
+      "input_sha256": "8ff11607b695a170a6f63900b666ad48d5e1cf608630a49bd860c9ebeea1e33b",
+      "paper_id": "2612.12453",
+      "result": {
+        "evidence": "retains non-negative noisy counts",
+        "mechanism": "TailSafe 保留差分隐私噪声处理后的非负计数，并用已有私有噪声总量控制输出规模以保护尾部分布。",
+        "reason": "重点是隐私数据发布对 HPC 调度预测的影响，与算法配置有弱关联但摘要没有配置方法。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "9dcb8879f9c11222967c1caf2a9b09da3639b5febf9852f233f1de7afddb8ca2",
+      "call_id": 1,
+      "input_sha256": "159b43708cc01407d462578d59aaf5d7d4b11b0703a0bcfb6d45084acb4db21e",
+      "paper_id": "2612.12468",
+      "result": {
+        "evidence": "Certified rounding keeps fast tensor-core arithmetic",
+        "mechanism": "用经过验证的硬件误差界认证多数快速张量核结果的正确舍入，并对未通过认证的结果重新计算。",
+        "reason": "跨实现逐位一致性机制具体，但摘要针对 LLM 推理，离散组合算法的适用证据不足。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "4e9a9b62d2da3c3361a3e6d8c25c7de7920876e28071403368287993c8f35845",
+      "call_id": 1,
+      "input_sha256": "92639c8d1efdd6b569a21a3304f5d3d6d8e43c2d1459ef6848cbe2a7317b9e8f",
+      "paper_id": "2612.12469",
+      "result": {
+        "evidence": "adaptively regulates this guidance",
+        "mechanism": "D-Mapper 用离散扩散学习高质量赋值模式，再以自适应映射模块注入优化反馈，减少反馈对生成分布的扭曲。",
+        "reason": "直接针对整数规划赋值生成并报告最优间隙改善，与组合优化和算法发现高度相关。",
+        "transfer": "可将映射模块接入 TSP/CVRP 的离散扩散候选生成器，并比较相同搜索预算下的可行率与最优间隙，条件是优化反馈可在采样步骤中计算。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "3294c0eff6d20eb1a859bc5c9a72c19051e4d52ac2c9d69738c9231ecce88d7f",
+      "call_id": 1,
+      "input_sha256": "e50508759b428197668f144c194bba181b9e72196df6c31784eeaf59f9c62235",
+      "paper_id": "2612.12478",
+      "result": {
+        "evidence": "three-way cross-fitting",
+        "mechanism": "对带未观测混杂的分位处理效应构造双重稳健估计方程，并通过三路交叉拟合和方程反演获得区间与一致置信带。",
+        "reason": "统计因果推断方法与目标算法领域无明显直接联系。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "b258608ef3931a74f4ef61143a2184f2dd6d8e026492beeec6ace26b0f50d73a",
+      "call_id": 1,
+      "input_sha256": "03690ec709b73504f55966b0eaf7cb4c2c1f7c6d3b741c2637060a32d8320cd5",
+      "paper_id": "2612.12544",
+      "result": {
+        "evidence": "minimum-switching-distortion (MSD) coupling",
+        "mechanism": "用最小切换失真耦合配对两组协变量，并构造保持可加性的交叉拟合双重稳健因果分解估计量。",
+        "reason": "方法面向因果归因而非组合搜索，摘要未提供可直接迁移的优化机制。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "bc4cc1e90be2f86f6463a17d86d167915a582a5f87f5917f50d512f200050469",
+      "call_id": 1,
+      "input_sha256": "837a33fc55b386f29f844907a8416f08faa14cfc66c7f952ec78fc6353faa5f0",
+      "paper_id": "2612.12575",
+      "result": {
+        "evidence": "stop probability exceeds a threshold",
+        "mechanism": "在冻结模型的潜在思维上训练线性探针，并在停止概率超过验证阈值时提前结束推理。",
+        "reason": "自适应计算分配的机制清晰，但证据来自语言推理任务且不能直接说明对组合搜索有效。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "6317079c91eea770c8ad86bd4f7cafcceca2b0e19e465ffd6de53413b334300e",
+      "call_id": 1,
+      "input_sha256": "869eca8ed9835b368e915fefbafd403b80023665bf3c800c79f1d320df7e33e2",
+      "paper_id": "2612.12631",
+      "result": {
+        "evidence": "avoiding the need to propagate surrogate",
+        "mechanism": "将模型学习用于信道方向和残差修正，而将反馈量化及预编码交给解析方法，并拆分两个网络的损失训练。",
+        "reason": "这是通信系统设计，虽然体现模型与解析算法组合，但与研究主题关联较弱。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "cb2af6d69e2651f50de05ccc52819ef96443a0f6cbc4040c83efd8e6088daa9a",
+      "call_id": 1,
+      "input_sha256": "d4cecd1ccfb215da026c44b40472d3ac3678304f62173b2e1b53366d8ee12355",
+      "paper_id": "2612.12656",
+      "result": {
+        "evidence": "accepts a crop only when",
+        "mechanism": "交替移动脉冲响应的两侧截断边界，仅在归一化频谱误差低于容差时接受裁剪，并用步长减半搜索加速。",
+        "reason": "有明确的约束搜索与误差容差机制，但应用为信号处理，迁移到目标领域的证据有限。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "2082271033b951cf5e3c1db2550eac2bc51bf0e64c46d0d8acbfbb869a456f79",
+      "call_id": 1,
+      "input_sha256": "339df155d66caee42203093b2aafe94a07615c187fc27e077be0560efdda7bde",
+      "paper_id": "2612.12700",
+      "result": {
+        "evidence": "dynamically integrates their complementary knowledge",
+        "mechanism": "轻量路由器依据每个时间窗口的局部特征动态融合专家，并通过批级路由、冲突感知稀疏化和增量更新降低成本。",
+        "reason": "动态路由及专家融合是具体机制，但实验针对时间序列预测，尚无组合优化迁移证据。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "34ec9566affe81d4843667152e02de1aeb22387508000013d098443cdac3b610",
+      "call_id": 1,
+      "input_sha256": "6647c3c8649a7f2b87cfba55c3837b03e6efce429b417cab7570f69f664177a8",
+      "paper_id": "2612.12701",
+      "result": {
+        "evidence": "encourage on-chip data reuse of feature vectors",
+        "mechanism": "在多 SLR FPGA 上复用邻域聚合特征、并行执行消息传递步骤并维持多请求在途，以覆盖内存延迟。",
+        "reason": "异构加速和数据复用与硬件实现相关，但对象是全批图卷积训练而非组合优化求解。",
+        "transfer": "可检验在稀疏图局部搜索中缓存高复用邻域特征能否减少访存，条件是邻域更新会重复读取共享顶点信息。",
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "ee653639c66cec86bc07457d8710a1e4169cd44c21025813565da519c0b7f458",
+      "call_id": 1,
+      "input_sha256": "507ecd4cb142707c1bdc300a7f4dbd6041822f89735dfe3f2f53b59be8582d17",
+      "paper_id": "2612.12702",
+      "result": {
+        "evidence": "derive the exact variance for any",
+        "mechanism": "推导 SVRG 任意正采样分布下的精确方差，并给出当前迭代最小方差采样及基于平滑度的统一收敛采样规则。",
+        "reason": "方差缩减采样规则有清晰理论分析，但主要适用于有限和凸优化，摘要未涉及离散搜索。",
+        "transfer": "可在组合优化的代理目标或连续松弛训练中比较按当前梯度校正量采样与按平滑度采样，条件是目标可写成有限和梯度估计。",
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "0ea0e0d91381e7bb5c3a507de86843c61469661b9ab29688feff6716ae50e4db",
+      "call_id": 1,
+      "input_sha256": "234e53cbe7c0aa8cd230c3ccd6317ab1c44ca2c9580ff63700fe30c54754a54f",
+      "paper_id": "2612.12718",
+      "result": {
+        "evidence": "Joint Thompson sampling then selects",
+        "mechanism": "高斯过程跨相关候选学习扩展收益及其不确定性，再用联合汤普森采样选择下一个实验候选。",
+        "reason": "直接处理有限实验预算下的候选扩展分配，适合算法发现和配置研究者优先查阅。",
+        "transfer": "可把局部搜索算子或参数配置作为候选扩展对象，并以每次运行的改进量训练高斯过程，条件是候选间存在可建模的相关性。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "86a9a04a388940190e6490023745efc882df057b8522afd4adfa4dd7d76c940b",
+      "call_id": 1,
+      "input_sha256": "abac998c1e70d61f520e1b675471b8d57614c956a72bac4d0c1887a9bf9fe91f",
+      "paper_id": "2612.12722",
+      "result": {
+        "evidence": "High-bit QK partial sums guide token pruning",
+        "mechanism": "采用分块层次稀疏注意力，以高位部分和引导渐进式 token 剪枝，并复用部分和完成全分数计算。",
+        "reason": "稀疏筛选和部分计算复用具体，但目标是长上下文注意力硬件加速，算法领域相关性较弱。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "710682c45f7fd4e6c8673371a2b90d347d86f37e09d00eff808d93760522707c",
+      "call_id": 1,
+      "input_sha256": "17e629d8ce30f43a3eb18ec70547f9a2a597fe3dc73a616adeaf5216155c4b10",
+      "paper_id": "2612.12789",
+      "result": {
+        "evidence": "Each chunk selects its smallest evaluated representation",
+        "mechanism": "对点云分块使用层次截断八面体空间编码和残差表示，并按完整比特成本为每块选择最小编码方案。",
+        "reason": "自适应表示选择和 GPU 编码实现具体，但应用是科学数据压缩而非搜索或布线优化。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "34a940bfdc190baa0d444e8d916986795d50b3cfa0692d3aa5a664c0093bb7fd",
+      "call_id": 1,
+      "input_sha256": "39c0b7986dfb43481faa1e23217041f899d1daf1281673abc4a1b961645aabe1",
+      "paper_id": "2612.12840",
+      "result": {
+        "evidence": "constant worst-case recourse",
+        "mechanism": "提出确定性动态加权集合覆盖算法，同时保证对数近似、常数最坏情形迁移次数和与元素频率相关的更新时间。",
+        "reason": "动态组合优化算法同时约束近似质量、更新成本和解变动，值得查阅其分层计算协调框架。",
+        "transfer": "可检验常数迁移次数思想能否限制动态路由或布线更新时改动的边数，条件是更新操作能映射为集合覆盖元素变更。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "98797cfb13ca254e14e8a028ea8a47b05a71cb980770356a8c6d110bf2ddc932",
+      "call_id": 1,
+      "input_sha256": "873c2510f7e7c1bbceb7b9d270826400e78e8423cb520f2ae1139572f3ab04c6",
+      "paper_id": "2612.12877",
+      "result": {
+        "evidence": "randomized polynomial-time reduction to weighted facility",
+        "mechanism": "将多类型容量电缆设施选址随机化约化为带罚项加权设施选址，从而得到常数因子近似并扩展到拟阵约束。",
+        "reason": "设施选址和网络连边成本与 CVRP/布线问题相邻，且给出可证明近似算法。",
+        "transfer": "可检验把电缆容量与共享需求建模为带罚设施选址子问题以生成布线候选解，条件是网络距离满足度量假设。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "d8d6c5e96d4de4146767d4a65bf646a129761fe20fde409a839238d579f35ebe",
+      "call_id": 1,
+      "input_sha256": "117fa16e0808a13bc3b4a08cd535067ec939b59ffbe4ff12d16e257d72a4a156",
+      "paper_id": "2612.12932",
+      "result": {
+        "evidence": "symmetric rank-one (SR1) updates",
+        "mechanism": "VALLEY 以特征分解形式维护曲率模型，用对称秩一更新和遗忘机制修正曲率，并沿负曲率方向下降。",
+        "reason": "无导数密集求值之外仅需每步一次值与梯度查询，局部优化机制明确，但实证限于引力波设计。",
+        "transfer": "可在连续化的 PCB 元件布局或组合优化参数调优中检验鞍点自由信赖域步，条件是目标可微且局部刚性明显。",
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "4e214d906e413cac5bb2acee081ce644492a9e5a16eacf277fa14415ef7de495",
+      "call_id": 1,
+      "input_sha256": "0a0ec2b3f2cc4163ce374aafa39baf58288601372b3153998fe842c754210d07",
+      "paper_id": "2612.12939",
+      "result": {
+        "evidence": "corrects this bias using per-head memory lengths",
+        "mechanism": "Corrected Fisher 根据每头记忆长度与校准窗口长度估计未观测时间贡献比例，再校正通道重要性排序。",
+        "reason": "有限观测窗口导致重要性低估的诊断有普遍启发，但方法专用于线性注意力状态剪枝。",
+        "transfer": null,
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "628307c74deb792d5a8411501723b61ba88d903c59373b4cea0a55863f996684",
+      "call_id": 1,
+      "input_sha256": "0e23d233f9e5ad64e54043b82b0ffdbc21323d0e64efe33cf40d9efa2a630155",
+      "paper_id": "2612.12957",
+      "result": {
+        "evidence": "discovers quantization schemes that",
+        "mechanism": "QScientist 自动搜索面向特定模型与 GPU 部署的量化策略，并与底层 GPU 内核协同设计以优化速度和精度前沿。",
+        "reason": "自动算法发现与配置直接相关，但证据局限于 LLM 服务量化且摘要未说明搜索算法细节。",
+        "transfer": "可检验把部署感知搜索用于路由求解器的 GPU 参数与数据结构联合配置，条件是存在可自动评估的性能与解质量指标。",
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "ceb4d6f55fec9f232fde5297676abe35856246ed9739a17c22a64529d27a5a80",
+      "call_id": 1,
+      "input_sha256": "0728945ed24c1766c6ffd09aad6d69a77efe910610a557e07407d08861d2fadc",
+      "paper_id": "2612.12960",
+      "result": {
+        "evidence": "head-owned chunk-serial recurrence",
+        "mechanism": "针对 AMX CPU 重设计 KDA 推理内核，以每核私有 L2 中的整头局部性结合分块串行递归及无同步并行化。",
+        "reason": "有明确的架构适配与局部性优化，但主题是神经网络推理内核，和组合优化迁移关系较弱。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "6f91f82a7ad072d268d5649d92510783d3568591e50103d7cd011f1944e93f28",
+      "call_id": 1,
+      "input_sha256": "e9615f4e72015a2327d755d9996b302ee9e7906061be8bdced23035407438d08",
+      "paper_id": "2612.12967",
+      "result": {
+        "evidence": "performance is strongly instance- and problem-dependent",
+        "mechanism": "比较四种并行约束求解器在不同核数下的表现，并训练模型预测并行收益，发现预测主要依赖问题族和实例难度特征。",
+        "reason": "并行求解与算法配置直接相关，且揭示跨问题族泛化不足这一关键限制。",
+        "transfer": "可在 TSP/CVRP 实例上评估并行求解收益预测是否需要按问题族分层，并报告未见分布上的选择后悔值，条件是可获得实例特征和顺序基线。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "2a452959548ad61dc9681f14563d8383ceb62fed2742d52b951ccb95a1088540",
+      "call_id": 1,
+      "input_sha256": "0d3ff5ed15730bc5fcec6381e12ebeb479b8f76ef9caa5404933c60e6c682b7e",
+      "paper_id": "2612.12989",
+      "result": {
+        "evidence": "jointly optimize the selection across all",
+        "mechanism": "PolyPUM 用整数线性规划联合选择各循环的数值表示并计入转换成本，再结合运行时规则选择表示和轻量转换硬件。",
+        "reason": "跨循环联合配置及转换开销建模对异构算法配置有参考价值，但目标是 DRAM 内处理算术循环。",
+        "transfer": "可检验联合选择各搜索阶段的数值精度或数据表示并把转换代价纳入配置优化，条件是阶段划分明确且成本可估计。",
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "d8ee0f98d9b7d671378dcd199bc631e030cfb656f18de38b518a82082400ff0f",
+      "call_id": 1,
+      "input_sha256": "fd221b2ab9d9cc0ea3e85295ed404bd3ec9203513600c464219c21fab46fb698",
+      "paper_id": "2612.12993",
+      "result": {
+        "evidence": "coordinating multiple hierarchical background computations",
+        "mechanism": "用协调多个层次化后台计算的新框架处理任意集合权重下的动态集合覆盖，并提供对数近似与最坏情形更新保证。",
+        "reason": "与另一动态集合覆盖工作同属实质组合优化方法，但摘要较短且未交代协调机制细节。",
+        "transfer": "可检查分层后台计算能否控制动态路由变更时的更新与解扰动成本，条件是问题可构造成带权覆盖维护。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "ead70bcefddec0913520b6b0679cb3f30378cb2b4f74ca330c9c4ff42dd2cc46",
+      "call_id": 1,
+      "input_sha256": "a6f2333f0a1b10e04054d4b2a6d69e4d388d02475689ec3552e5b8aa837efc76",
+      "paper_id": "2612.13129",
+      "result": {
+        "evidence": "learnable, variable-level persistent-homology descriptors",
+        "mechanism": "TRAIL-LNS 将变量约束图的持久同调拓扑描述符与修复代价感知的模仿损失结合，学习更易修复的 MIP 破坏策略。",
+        "reason": "这是面向 MIP 大邻域搜索的具体拓扑增强与损失重加权方法，且在多个基准上报告间隙改善。",
+        "transfer": "可把变量约束图拓扑特征和修复难度加权用于学习 TSP/CVRP 的破坏算子，并比较相同邻域预算下的修复时间与最终间隙，条件是能构造变量约束图。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "bfbb6c0b486c6b2797fc50af88fabd70c44edb9f741788a1992153fb77652886",
+      "call_id": 1,
+      "input_sha256": "681064659123a62d01aad0fb2d42b238f89a434901acf5145748160a62286e70",
+      "paper_id": "2612.13174",
+      "result": {
+        "evidence": "reduce the number of constraints",
+        "mechanism": "利用二部图及其 Kronecker 幂的对称性，把显式线性规划约束从指数规模降至多项式规模，并结合列生成求解。",
+        "reason": "对称约简与列生成是可直接借鉴的整数规划规模缩减机制，且显著缩短了已有计算时间。",
+        "transfer": "可在具有城市或网络节点对称性的 TSP/CVRP 实例中检验轨道约简后再列生成，条件是问题实例确有可利用的置换对称。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "0e660527c452108b5ba8f02e4acfaa1af4568bb60644d4cb16d303e149836e25",
+      "call_id": 1,
+      "input_sha256": "f55f9b03fe7d9c3ba3fa5a14652c348234a9fa4d3be94c05a6e76664157e7f4c",
+      "paper_id": "2612.13368",
+      "result": {
+        "evidence": "adaptively regulates operating conditions",
+        "mechanism": "构建运行状态感知的电光协同仿真流程，并根据实时切换活动用动态电压频率调节控制温升与误码率。",
+        "reason": "主要关注光子封装热管理，与 PCB 布局布线仅有硬件邻近关系，未涉及布局算法。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "db0a09c02b7485d8b7614f0cf73e02c504e8460eef0a4629083921f08feea5a5",
+      "call_id": 1,
+      "input_sha256": "7f4a5762f72efc1a4bccc166e7901fdf2e1c4f6782aaabdcff9b47a8fdba37d4",
+      "paper_id": "2612.13388",
+      "result": {
+        "evidence": "using O(mn lg m) bits",
+        "mechanism": "为二维范围最小查询构造仅用 O(mn log m) 位的编码数据结构，达到已知空间下界但查询需读取整个编码。",
+        "reason": "数据结构空间界有理论意义，但其查询代价和应用主题与目标领域联系不明显。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "88e1ac694f55c786ac9efe2a5654a9d69e9ca0711623bbd4259ae33be886ab0f",
+      "call_id": 1,
+      "input_sha256": "edb9fad9e4bd173f10aabda8d0cc90fc403fafbd0dada8a0577254ee16cf3259",
+      "paper_id": "2612.13541",
+      "result": {
+        "evidence": "executes Refresh one Transformer layer at a time",
+        "mechanism": "LayerRefresh 将刷新阶段拆成逐层执行，以允许 GPU SM 资源抢占和重新分配而不重算已完成层，并配合感知剩余工作的调度器。",
+        "reason": "资源弹性调度机制具体，但对象是扩散语言模型服务，和组合优化并行求解关系较弱。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "7b4fd30ee8fa7290fd6cebeefe09cb2e42c77595421144671ff091d72894e123",
+      "call_id": 1,
+      "input_sha256": "d3080868f65af1ffb5c32cc22396a2837fb20cf6efb1c561b719c850facfc7d4",
+      "paper_id": "2612.13583",
+      "result": {
+        "evidence": "tour costs at most the cost of",
+        "mechanism": "构造多项式时间解码器，使任意参考巡回的成本加上热图往返平方损失即可界定输出巡回成本，并证明常数紧致。",
+        "reason": "直接研究 TSP 热图预测的解码损失界，和读者主题高度匹配且有不可改进性结果。",
+        "transfer": "可在 CVRP 热图解码中测试将边分数误差按往返路程加权是否形成成本上界，条件是需重新处理容量约束并建立对应证明。",
+        "verdict": "recommend"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "a55f1b7f20316b34aaba6dba714993f393496f10ed0cb53fc6dde6971deb26d9",
+      "call_id": 1,
+      "input_sha256": "3e17d277bfa8fbe19f968856891529e22b68fab1424a26bf66dc111fe9a916ec",
+      "paper_id": "2612.13607",
+      "result": {
+        "evidence": "two-tiered lock for inter-node mutual exclusion",
+        "mechanism": "TraCT 在 CXL 共享内存中以两级锁、软件可见性协议和共享对象目录实现跨节点 KV 缓存交接与前缀复用。",
+        "reason": "这是 LLM 服务存储系统设计，和组合优化或 PCB 布线算法没有直接关系。",
+        "transfer": null,
+        "verdict": "skip"
+      },
+      "status": "completed",
+      "version": "1"
+    },
+    {
+      "cache_key": "2b304cca7332d560393e33e831697d6d841b4b882529a57280bdd3a97a380101",
+      "call_id": 1,
+      "input_sha256": "ac4b168318d12457a869c6bd6a3e6e3280709eda759c1e93598bf494c3903a5c",
+      "paper_id": "2612.13618",
+      "result": {
+        "evidence": "design-space exploration (DSE) automatically optimizes",
+        "mechanism": "HyperWeave 将 Python 超维计算 API 映射到参数化 HLS 函数，并通过受资源约束的自动设计空间探索优化 FPGA 实现。",
+        "reason": "自动硬件配置和可组合 API 有异构计算参考价值，但应用为超维计算而非目标算法。",
+        "transfer": "可将受资源约束的 FPGA 设计空间探索用于并行局部搜索算子实现，并对不同邻域与数据布局联合调参，条件是存在可综合的 HLS 算子库。",
+        "verdict": "watch"
+      },
+      "status": "completed",
+      "version": "1"
+    }
+  ],
+  "pending_paper_ids": [],
+  "requested_count": 47,
+  "attempts": [
+    {
+      "call_id": 1,
+      "completed_count": 47,
+      "coverage": 1.0,
+      "elapsed_seconds": 113.877,
+      "errors": [],
+      "exit_code": 0,
+      "notices": [
+        "code_mode_host_disabled"
+      ],
+      "pending_paper_ids": [],
+      "quota_status": "not_reported",
+      "reported_model": null,
+      "requested_count": 47,
+      "status": "complete",
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 0,
+        "input_tokens": 25608,
+        "output_tokens": 5846,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "call_id": 2,
+      "completed_count": 1,
+      "coverage": 1.0,
+      "elapsed_seconds": 11.932,
+      "errors": [],
+      "exit_code": 0,
+      "notices": [
+        "code_mode_host_disabled"
+      ],
+      "pending_paper_ids": [],
+      "quota_status": "not_reported",
+      "reported_model": null,
+      "requested_count": 1,
+      "status": "complete",
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 0,
+        "input_tokens": 9905,
+        "output_tokens": 196,
+        "reasoning_output_tokens": 0
+      }
+    }
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_effort": "low",
+  "superseded_pilot_read": {
+    "cache_key": "6e598daff4974969d76ac2432c4be3781633a08631a00ac47f294b71ec654d23",
+    "call_id": 1,
+    "input_sha256": "d845468419b78e7ac3b4db95a88c2ec4b400a2a87b8838435867e6b57ff19ac9",
+    "paper_id": "2612.12440",
+    "result": {
+      "evidence": "pools over the neuron dimension",
+      "mechanism": "统一标记器对每个神经元使用共享时间编码器，再沿神经元维度池化并压缩，以获得对群体规模和置换不敏感的表示。",
+      "reason": "跨记录条件泛化结果明确，但对象是神经信号解码，与组合优化及 PCB 设计无直接连接。",
+      "transfer": null,
+      "verdict": "skip"
+    },
+    "status": "completed",
+    "version": "1"
+  },
+  "abstract_evidence_checks": {
+    "2612.11727": "exact",
+    "2612.11728": "exact",
+    "2612.11733": "not_exact",
+    "2612.11765": "exact",
+    "2612.11802": "exact",
+    "2612.11855": "exact",
+    "2612.11873": "exact",
+    "2612.11962": "exact",
+    "2612.12019": "exact",
+    "2612.12054": "exact",
+    "2612.12105": "exact",
+    "2612.12144": "exact",
+    "2612.12150": "exact",
+    "2612.12170": "exact",
+    "2612.12253": "exact",
+    "2612.12358": "exact",
+    "2612.12453": "exact",
+    "2612.12468": "exact",
+    "2612.12469": "exact",
+    "2612.12478": "exact",
+    "2612.12544": "exact",
+    "2612.12575": "exact",
+    "2612.12631": "exact",
+    "2612.12656": "exact",
+    "2612.12700": "exact",
+    "2612.12701": "exact",
+    "2612.12702": "exact",
+    "2612.12718": "exact",
+    "2612.12722": "exact",
+    "2612.12789": "exact",
+    "2612.12840": "exact",
+    "2612.12877": "exact",
+    "2612.12932": "exact",
+    "2612.12939": "exact",
+    "2612.12957": "exact",
+    "2612.12960": "exact",
+    "2612.12967": "exact",
+    "2612.12989": "exact",
+    "2612.12993": "exact",
+    "2612.13129": "exact",
+    "2612.13174": "exact",
+    "2612.13368": "exact",
+    "2612.13388": "not_exact",
+    "2612.13541": "exact",
+    "2612.13583": "exact",
+    "2612.13607": "exact",
+    "2612.13618": "exact"
+  }
+}

@@ -34,6 +34,7 @@ def read_atom(text):
             "version": match["version"] or "1",
             "title": _text(entry, ATOM + "title"),
             "abstract": _text(entry, ATOM + "summary"),
+            "submitted_at": _text(entry, ATOM + "published") or None,
             "categories": [c.attrib["term"] for c in entry.findall(ATOM + "category")],
             "primary_category": entry.find(ARXIV + "primary_category").get("term", "")
             if entry.find(ARXIV + "primary_category") is not None else "",
@@ -49,7 +50,12 @@ def read_atom(text):
 
 def load_papers(path: Path):
     source = path.read_text(encoding="utf-8")
-    return read_atom(source) if source.lstrip().startswith("<") else json.loads(source)
+    if source.lstrip().startswith("<"):
+        return read_atom(source)
+    document = json.loads(source)
+    if isinstance(document, dict) and {"publication_date", "feeds", "papers"} <= document.keys():
+        return document["papers"]
+    return document
 
 
 def submission_year(paper_id):

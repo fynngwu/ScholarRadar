@@ -1,0 +1,46 @@
+{
+  "daily_budget": 50,
+  "exploration_fraction": 0.20,
+  "exploration_audit": true,
+  "minimum_relevance": 0.35,
+  "weights": {"relevance": 0.55, "history": 0.15, "institution": 0.30},
+  "preferred_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET"],
+  "daily_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET", "stat.ME", "astro-ph.IM", "econ.EM", "eess.SP"],
+  "exploration_mechanisms": {
+    "structured decomposition": ["problem decomposition", "domain decomposition", "low rank approximation", "low rank decomposition", "operator splitting", "divide and conquer", "hierarchical decomposition"],
+    "cheap screening and staged refinement": ["coarse to fine", "multi fidelity", "importance sampling", "early stopping", "branch and bound", "active set", "candidate pruning", "screening rule"],
+    "reusing computations": ["incremental updates", "incremental update", "low rank update", "memoization", "warm start", "reuse intermediate", "reuses intermediate", "amortized inference", "factorization reuse"],
+    "invariant or constrained representation": ["symmetry breaking", "symmetry reduction", "permutation invariance", "permutation invariant", "equivariant", "constraint propagation", "feasibility projection"],
+    "correcting a proxy or observation": ["control variates", "control variate", "point spread function", "deconvolution", "bias correction", "doubly robust", "counterfactual calibration", "surrogate model"],
+    "incremental decisions under feedback": ["adaptive sampling", "adaptive step size", "trust region", "change point detection", "bandit feedback", "adaptive mesh refinement", "residual correction"]
+  },
+  "topics": {
+    "routing": ["traveling salesman", "travelling salesman", "vehicle routing", "capacitated vehicle routing", "TSP", "CVRP", "carpooling", "ridesharing", "ride sharing", "dial a ride", "Lin Kernighan", "LKH", "EAX"],
+    "heuristic search": ["local search", "metaheuristic", "ant colony optimization", "large neighborhood search", "evolutionary algorithm", "exact tree search", "simulated annealing"],
+    "combinatorial optimization": ["combinatorial optimization", "integer programming", "spanning tree", "maximum flow", "set cover", "quadratic assignment", "independent set", "facility location", "k center"],
+    "solver configuration": ["algorithm configuration", "algorithm selection", "hyperparameter optimization", "hyperparameter tuning", "Bayesian optimization", "successive halving", "algorithm discovery", "solver autotuning"],
+    "parallel computing": ["parallel computing", "parallel search", "high performance computing", "parallel algorithms", "GPU acceleration", "heterogeneous computing", "GPU", "accelerator"],
+    "physical design": ["printed circuit board", "PCB routing", "placement and routing", "physical design"],
+    "systems": ["data structure", "data structures", "compiler optimization", "program optimization", "hardware software co design"]
+  },
+  "institutions": [
+    {"name": "Massachusetts Institute of Technology", "ror": "https://ror.org/042nb2s44", "aliases": ["MIT CSAIL"], "priority": 0.85},
+    {"name": "Stanford University", "aliases": ["Leland Stanford Junior University"], "priority": 0.85},
+    {"name": "Carnegie Mellon University", "aliases": ["Carnegie Mellon"], "priority": 0.85},
+    {"name": "Tsinghua University", "aliases": ["清华大学"], "priority": 0.80},
+    {"name": "University of Oxford", "aliases": ["Oxford University"], "priority": 0.80},
+    {"name": "University of California, Berkeley", "aliases": ["UC Berkeley", "University of California Berkeley"], "priority": 0.85},
+    {"name": "ETH Zurich", "aliases": ["ETH Zürich", "Swiss Federal Institute of Technology Zurich"], "priority": 0.80},
+    {"name": "Google Research", "aliases": ["Google AI Research"], "priority": 0.80, "fields": {"cs.AI": 0.95, "cs.LG": 0.95}},
+    {"name": "Google DeepMind", "aliases": ["DeepMind"], "priority": 0.80, "fields": {"cs.AI": 0.95, "cs.LG": 0.95}},
+    {"name": "Microsoft Research", "aliases": ["Microsoft Research Asia", "Microsoft Research Cambridge"], "priority": 0.80, "fields": {"cs.DS": 0.95}},
+    {"name": "IBM Research", "aliases": ["IBM Research Zurich", "IBM Research Zürich"], "priority": 0.65, "fields": {"cs.AR": 0.90}},
+    {"name": "NVIDIA Research", "aliases": ["NVIDIA"], "priority": 0.70, "fields": {"cs.DC": 0.95, "cs.AR": 0.95, "cs.PF": 0.95}},
+    {"name": "Zuse Institute Berlin", "aliases": ["Konrad-Zuse-Zentrum für Informationstechnik Berlin"], "priority": 0.35, "fields": {"math.OC": 1.0, "cs.DS": 0.95}},
+    {"name": "Inria", "aliases": ["Institut national de recherche en informatique et en automatique"], "priority": 0.60, "fields": {"cs.DS": 0.95, "cs.DC": 0.90}},
+    {"name": "Centrum Wiskunde & Informatica", "aliases": ["Centrum Wiskunde en Informatica"], "priority": 0.45, "fields": {"math.OC": 0.90, "cs.DS": 0.90}},
+    {"name": "Purple Mountain Observatory", "ror": "https://ror.org/02eb4t121", "aliases": ["紫金山天文台"], "priority": 0.25, "fields": {"astro-ph.IM": 0.90}},
+    {"name": "Jet Propulsion Laboratory", "aliases": ["NASA Jet Propulsion Laboratory"], "priority": 0.40, "fields": {"astro-ph.IM": 0.90}},
+    {"name": "Max Planck Institute for Astrophysics", "aliases": ["Max-Planck-Institut für Astrophysik"], "priority": 0.40, "fields": {"astro-ph.IM": 0.90}}
+  ]
+}

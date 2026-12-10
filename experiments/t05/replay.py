@@ -58,6 +58,8 @@ def main():
     args = parser.parse_args()
     metadata = read(HERE / "metadata.json")
     config = read(CONFIG)
+    for key in ("weights", "exploration_mechanisms"):
+        config.pop(key, None)
     corpus = []
     for paper in read(args.corpus):
         source = metadata["arxiv_authors"][paper["paper_id"]]

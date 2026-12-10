@@ -18,6 +18,8 @@ def candidate(number, title="Vehicle routing", category="cs.DS", *, authors=None
 class PrefilterTests(TestCase):
     def setUp(self):
         self.config = json.loads(CONFIG.read_text())
+        self.config.pop("weights")
+        self.config.pop("exploration_mechanisms")
 
     def test_atom_retains_versions_categories_and_author_affiliations(self):
         source = """<feed xmlns="http://www.w3.org/2005/Atom"

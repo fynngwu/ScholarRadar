@@ -1,8 +1,19 @@
 {
   "daily_budget": 50,
   "exploration_fraction": 0.20,
+  "exploration_audit": true,
   "minimum_relevance": 0.35,
+  "weights": {"relevance": 0.55, "history": 0.15, "institution": 0.30},
   "preferred_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET"],
+  "daily_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET", "stat.ME", "astro-ph.IM", "econ.EM", "eess.SP"],
+  "exploration_mechanisms": {
+    "structured decomposition": ["problem decomposition", "domain decomposition", "low rank approximation", "low rank decomposition", "operator splitting", "divide and conquer", "hierarchical decomposition"],
+    "cheap screening and staged refinement": ["coarse to fine", "multi fidelity", "importance sampling", "early stopping", "branch and bound", "active set", "candidate pruning", "screening rule"],
+    "reusing computations": ["incremental updates", "incremental update", "low rank update", "memoization", "warm start", "reuse intermediate", "reuses intermediate", "amortized inference", "factorization reuse"],
+    "invariant or constrained representation": ["symmetry breaking", "symmetry reduction", "permutation invariance", "permutation invariant", "equivariant", "constraint propagation", "feasibility projection"],
+    "correcting a proxy or observation": ["control variates", "control variate", "point spread function", "deconvolution", "bias correction", "doubly robust", "counterfactual calibration", "surrogate model"],
+    "incremental decisions under feedback": ["adaptive sampling", "adaptive step size", "trust region", "change point detection", "bandit feedback", "adaptive mesh refinement", "residual correction"]
+  },
   "topics": {
     "routing": ["traveling salesman", "travelling salesman", "vehicle routing", "capacitated vehicle routing", "TSP", "CVRP", "carpooling", "ridesharing", "ride sharing", "dial a ride", "Lin Kernighan", "LKH", "EAX"],
     "heuristic search": ["local search", "metaheuristic", "ant colony optimization", "large neighborhood search", "evolutionary algorithm", "exact tree search", "simulated annealing"],

@@ -2,11 +2,20 @@
 
 ScholarRadar 是面向个人研究者的本地 arXiv 论文推荐与科研思想库项目。它计划用当前登录的 Codex GPT-6 Luna 批读论文，核验值得深入阅读的候选，并持续归纳可以跨领域迁移的机制。
 
-T05 本地预筛选已完成。批量和排序实测见 [项目进度](PROGRESS.md)、[T04 实验](experiments/t04/README.md) 与 [T05 回放](experiments/t05/README.md)。
+T06 已接入真实 arXiv 日刊。实测见 [项目进度](PROGRESS.md)、[T06 筛选验证](experiments/t06/README.md) 与 [12 月 9 日科研日报](experiments/t06/report-2026-12-09.md)。
+
+## arXiv 日刊
+
+按配置的主分类读取 arXiv RSS 最新发布批次，要求各分刊日期一致，逐个计数首发、交叉列出和替换。输出中 `papers` 包含首次发布的候选论文，保留 RSS 批次日期、主分类和 v1。加 `--atom` 可补首次提交时间与 Atom 能提供的作者机构署名。用 `--date YYYY-MM-DD` 可指定预期的 arXiv 日刊日期，源已轮换时命令会报告日期不符。用 `--rss-dir` 和 `--atom-dir` 可重放已保存的 XML。
+
+```bash
+python3 -m scholarradar.daily --atom > daily.json
+python3 -m scholarradar.prefilter daily.json --budget 50 --seed "$(jq -r .publication_date daily.json)" > ranked.json
+```
 
 ## 本地预筛选
 
-输入保存的 arXiv Atom XML 或 JSON 数组。JSON 每篇需有 `paper_id`、`version`、`title`、`abstract`，可加 `primary_category`、`categories` 和 `authors`。每名作者可有 `name` 与字符串数组 `affiliations`。同一 arXiv ID 保留最高版本。
+输入日刊 JSON、保存的 arXiv Atom XML 或候选 JSON 数组。JSON 每篇需有 `paper_id`、`version`、`title`、`abstract`，可加 `primary_category`、`categories` 和 `authors`。每名作者可有 `name` 与字符串数组 `affiliations`。已从相同版本正文核对的论文级机构可通过 `verified_institutions` 提供，每项包含 `name`，可选 `ror`。同一 arXiv ID 保留最高版本。
 
 ```bash
 python3 -m scholarradar.prefilter candidates.json --budget 50 --seed 2026-12-09 > ranked.json
@@ -14,7 +23,7 @@ python3 -m scholarradar.prefilter candidates.json --budget 50 --seed 2026-12-09 
 
 如需用公开 OpenAlex 数据补全，可传 `--fetch-openalex openalex.json` 保存新快照。复跑用 `--metadata openalex.json`。单次查询包含最多 40 个 DOI 或作者 ID。免密钥请求受 OpenAlex 限额约束，有免费 API 密钥时可通过 `OPENALEX_API_KEY` 提供。缓存缺项仍可评分。 [OpenAlex 鉴权](https://help.openalex.org/api/authentication/)
 
-按需要复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。配置包括兴趣词、主分类、机构名称、别名、可选 ROR 和按主分类生效的优先级。默认每日粗读预算 50 篇，可设 100 篇，探索占预算与候选量较小值的 20%。未达方向门槛的候选可以通过跨分类探索入选。
+按需要复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。方向、作者履历、机构的默认权重为 55/15/30。机构与履历改变排序，常规名单的门槛由方向分决定。每日粗读预算默认 50 篇，可设到 100 篇。机制词为方向门槛下的候选提供探索入口，按主分类轮换，在有常规候选时实际探索占比最多为配置的 20%。有两个以上探索席位时，`exploration_audit` 可用其中一个席位抽查两套词表均未命中的候选，优先看常规和机制探索均未覆盖的分类。只剩探索候选时可保留一条合格线索。
 
 输出的 `papers` 保存分项分数和入选原因，`batches` 提供每批不超过 50 篇的现有 Luna CLI 输入。入选不足时只输出实际数量。若首批存在，可将其导出后提交给批次模块。
 

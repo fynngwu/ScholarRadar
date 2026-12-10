@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "mechanism": {"type": ["string", "null"]},
+    "transfer": {"type": ["string", "null"]},
+    "reason": {"type": "string"},
+    "verdict": {"type": "string", "enum": ["recommend", "watch", "skip"]},
+    "evidence": {"type": ["string", "null"]}
+  },
+  "required": ["mechanism", "transfer", "reason", "verdict", "evidence"],
+  "additionalProperties": false
+}

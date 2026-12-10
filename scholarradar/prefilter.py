@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, deque
 import hashlib
+from itertools import chain
 import json
 import math
 from pathlib import Path
@@ -15,6 +16,7 @@ from scholarradar.metadata import ID, fetch_openalex, load_papers
 
 CONFIG = Path(__file__).with_name("priority.json")
 BATCH_SIZE = 50
+T05_WEIGHTS = {"relevance": 0.85, "history": 0.10, "institution": 0.05}
 WORDS = re.compile(r"[^\W_]+", re.UNICODE)
 
 
@@ -72,18 +74,18 @@ class Priorities:
                 if type(value) not in (int, float) or not 0 <= value <= 1:
                     raise ValueError(f"Institution priorities must be between 0 and 1: {rule['name']}")
 
-    def resolve(self, authors):
+    def resolve(self, authors, verified):
         institutions = {}
+        author_institutions = (item for author in authors for item in author.get("institutions", []))
+        for known in chain(author_institutions, verified):
+            ror = (known.get("ror") or "").rstrip("/").casefold()
+            rule = self.rors.get(ror) or self.aliases.get(normalized(known["name"]))
+            name = rule["name"] if rule else known["name"]
+            key = normalized(name)
+            previous = institutions.get(key, {})
+            canonical_ror = known.get("ror") or previous.get("ror") or (rule or {}).get("ror")
+            institutions[key] = {"name": name, "ror": canonical_ror, "priority_listed": bool(rule)}
         for author in authors:
-            for known in author.get("institutions", []):
-                ror = (known.get("ror") or "").rstrip("/").casefold()
-                rule = self.rors.get(ror) or self.aliases.get(normalized(known["name"]))
-                name = rule["name"] if rule else known["name"]
-                key = normalized(name)
-                previous = institutions.get(key, {})
-                canonical_ror = known.get("ror") or previous.get("ror") or (rule or {}).get("ror")
-                institutions[key] = {"name": name, "ror": canonical_ror,
-                                     "priority_listed": bool(rule)}
             for raw in author.get("affiliations", []):
                 parts = re.split(r"[,;]", raw)
                 adjacent = [f"{left} {right}" for left, right in zip(parts, parts[1:])]
@@ -101,9 +103,9 @@ class Priorities:
                     for rule in rules), default=0.0)
 
 
-def _topic_patterns(config):
+def _topic_patterns(topics):
     patterns = {}
-    for topic, aliases in config["topics"].items():
+    for topic, aliases in topics.items():
         phrases = [phrase for alias in aliases if (phrase := normalized(alias))]
         if phrases:
             alternatives = "|".join(map(re.escape, phrases))
@@ -111,7 +113,7 @@ def _topic_patterns(config):
     return patterns
 
 
-def _rank_paper(paper, metadata, priorities, patterns, categories):
+def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, weights):
     title = normalized(paper["title"])
     text = normalized(paper["abstract"])
     matches = [topic for topic, pattern in patterns.items() if pattern.search(title) or pattern.search(text)]
@@ -120,22 +122,27 @@ def _rank_paper(paper, metadata, priorities, patterns, categories):
     relevance = min(1.0, round(0.32 * len(matches) + 0.10 * title_match
                               + 0.10 * (primary in categories), 4))
     authors = _authors(paper, metadata)
-    institutions = priorities.resolve(authors)
+    institutions = priorities.resolve(authors, paper.get("verified_institutions", []))
     histories = [author["prior_works"] for author in authors
                  if type(author.get("prior_works")) is int and author["prior_works"] >= 0]
     history = (sum(min(1.0, math.log1p(count) / math.log1p(50)) for count in histories) / len(histories)
                if histories else 0.0)
     institution = priorities.score(institutions, primary)
-    return {
+    row = {
         "paper_id": paper["paper_id"], "version": str(paper["version"]), "title": paper["title"],
         "primary_category": primary, "matched_topics": matches,
         "authors": authors, "institutions": institutions, "work_id": metadata.get("work_id"),
         "authors_truncated": bool(metadata.get("authors_truncated")) and not paper.get("authors"),
-        "relevance": relevance, "history_bonus": round(0.10 * history, 4),
-        "institution_bonus": round(0.05 * institution, 4),
-        "score": round(0.85 * relevance + 0.10 * history + 0.05 * institution, 4),
+        "relevance": relevance, "history_bonus": round(weights["history"] * history, 4),
+        "institution_bonus": round(weights["institution"] * institution, 4),
+        "score": round(weights["relevance"] * relevance + weights["history"] * history
+                       + weights["institution"] * institution, 4),
         "selection": None,
     }
+    if mechanisms is not None:
+        row["matched_mechanisms"] = [name for name, pattern in mechanisms.items()
+                                     if pattern.search(title) or pattern.search(text)]
+    return row
 
 
 def _latest(papers):
@@ -155,7 +162,7 @@ def _latest(papers):
     return latest
 
 
-def _sample_exploration(rows, main, slots, seed):
+def _sample_exploration(rows, main, slots, seed, *, mechanism_based=False):
     if not slots:
         return []
 
@@ -170,9 +177,14 @@ def _sample_exploration(rows, main, slots, seed):
     for row in rows:
         by_category.setdefault(row["primary_category"], []).append(row)
     for candidates in by_category.values():
-        candidates.sort(key=lambda row: (known(row), -row["relevance"], shuffle_key(row["paper_id"])))
+        if mechanism_based:
+            candidates.sort(key=lambda row: (-len(row["matched_mechanisms"]),
+                                             shuffle_key(row["paper_id"])))
+        else:
+            candidates.sort(key=lambda row: (known(row), -row["relevance"], shuffle_key(row["paper_id"])))
     order = sorted(by_category, key=lambda cat: (cat in main_categories,
-                                                 known(by_category[cat][0]), shuffle_key(cat)))
+                                                 not mechanism_based and known(by_category[cat][0]),
+                                                 shuffle_key(cat)))
     queues = deque(deque(by_category[cat]) for cat in order)
     selected = []
     while queues and len(selected) < slots:
@@ -183,32 +195,72 @@ def _sample_exploration(rows, main, slots, seed):
     return selected
 
 
+def _select(rows, eligible, limit, floor, fraction, seed, *, mechanism_based, audit):
+    if not mechanism_based:
+        slots = math.ceil(fraction * limit)
+        main = eligible[:limit - slots]
+        main_ids = {row["paper_id"] for row in main}
+        explore = _sample_exploration([row for row in rows if row["paper_id"] not in main_ids],
+                                      main, slots, seed)
+        return main, explore, slots
+
+    pool = [row for row in rows if row["relevance"] < floor and row["matched_mechanisms"]]
+    if eligible:
+        slots = min(math.floor(fraction * limit),
+                    math.floor(len(eligible) * fraction / (1 - fraction)))
+    else:
+        # Keep one qualified lead on a day with no regular candidates.
+        slots = min(math.ceil(fraction * limit), 1)
+    slots = min(slots, len(pool))
+    main = eligible[:limit - slots]
+    audit_pool = [row for row in rows if not row["matched_topics"] and not row["matched_mechanisms"]
+                  and row["relevance"] < floor]
+    if audit and slots > 1 and audit_pool:
+        explore = _sample_exploration(pool, main, slots - 1, seed, mechanism_based=True)
+        # Reuse one mechanism seat to measure misses beyond both vocabularies.
+        audit_row, = _sample_exploration(audit_pool, [*main, *explore], 1, f"{seed}:audit",
+                                         mechanism_based=True)
+        audit_row["exploration_audit"] = True
+        explore.append(audit_row)
+    else:
+        explore = _sample_exploration(pool, main, slots, seed, mechanism_based=True)
+    return main, explore, slots
+
+
 def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
     if not isinstance(papers, list):
         raise ValueError("Expected a JSON array of papers or an arXiv Atom feed")
     budget = config["daily_budget"] if budget is None else budget
     fraction = config["exploration_fraction"]
     floor = config["minimum_relevance"]
+    weights = config.get("weights", T05_WEIGHTS)
     if type(budget) is not int or not 1 <= budget <= 100:
         raise ValueError("Daily budget must be an integer between 1 and 100")
     if not 0 <= fraction <= 0.5 or not 0 <= floor <= 1:
         raise ValueError("Invalid exploration fraction or relevance threshold")
+    if (not isinstance(weights, dict) or weights.keys() != T05_WEIGHTS.keys()
+            or any(type(value) not in (int, float) or not 0 <= value <= 1 for value in weights.values())
+            or not math.isclose(sum(weights.values()), 1)):
+        raise ValueError("Weights must contain relevance, history and institution and sum to 1")
 
     papers = _latest(papers)
     metadata = (metadata or {}).get("papers", {})
     priorities = Priorities(config)
-    patterns = _topic_patterns(config)
+    patterns = _topic_patterns(config["topics"])
+    mechanisms = (_topic_patterns(config["exploration_mechanisms"])
+                  if "exploration_mechanisms" in config else None)
     categories = set(config["preferred_categories"])
-    rows = [_rank_paper(p, metadata.get(pid.casefold(), {}), priorities, patterns, categories)
+    rows = [_rank_paper(p, metadata.get(pid.casefold(), {}), priorities, patterns, mechanisms,
+                       categories, weights)
             for pid, p in papers.items()]
     rows.sort(key=lambda row: (-row["score"], -row["relevance"], row["paper_id"]))
     limit = min(budget, len(rows))
     eligible = [row for row in rows if row["relevance"] >= floor]
-    slots = math.ceil(fraction * limit)
-    main = eligible[:limit - slots]
+    main, explore, slots = _select(rows, eligible, limit, floor, fraction, seed,
+                                   mechanism_based=mechanisms is not None,
+                                   audit=config.get("exploration_audit", False))
     for row in main:
         row["selection"] = "relevance"
-    explore = _sample_exploration([row for row in rows if row["selection"] is None], main, slots, seed)
     for row in explore:
         row["selection"] = "exploration"
 
@@ -226,6 +278,7 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
     return {
         "candidates": len(rows), "eligible": len(eligible), "daily_budget": budget,
         "exploration_slots": slots, "selected": total, "exploration": len(explore), "seed": seed,
+        **({"weights": weights} if "weights" in config else {}),
         "papers": rows,
         "batches": [selected[start:start + BATCH_SIZE] for start in range(0, total, BATCH_SIZE)],
     }
@@ -233,7 +286,7 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("papers", type=Path, help="Candidate JSON array or saved arXiv Atom XML")
+    parser.add_argument("papers", type=Path, help="Daily batch JSON, candidate JSON array or arXiv Atom XML")
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--budget", type=int)
     parser.add_argument("--seed", default="scholarradar", help="Use a date or a batch identifier for replay")
