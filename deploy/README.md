@@ -2,6 +2,23 @@
 
 运行环境为启用 systemd 用户服务的 Linux 主机。Web 默认访问地址为 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。前端构建产物与 FastAPI 由同一服务提供，自动流水线使用同一份本地 SQLite 和归档。这个部署面向单个本地研究者，服务只绑定回环地址。
 
+## 本地开发（macOS 和 Linux）
+
+从仓库根目录运行以下命令。需要 Python 3.12 或更新版本、Node.js 22.12 或更新版本、npm 和 uv。macOS 上需要 PDF 精读时可使用 Homebrew 的 `poppler`，Ubuntu 使用 `poppler-utils`。也可在 PATH 中使用已有的 `pdftotext`。
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements-web.txt -r requirements-embeddings.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+SCHOLARRADAR_ROOT="$PWD/data/dev/archive" HF_HUB_CACHE="$PWD/models/huggingface" \
+  .venv/bin/python -m uvicorn scholarradar.web:app --host 127.0.0.1 --port 8765
+```
+
+打开 [ScholarRadar](http://127.0.0.1:8765/) 或访问 `/api/health` 检查服务。测试命令为 `.venv/bin/python -m unittest discover -s tests -q`。从 GitHub 新检出的仓库没有个人归档。需要接续历史记录时，将旧归档目录通过私有渠道复制到本机，再把 `SCHOLARRADAR_ROOT` 指向副本，SQLite 文件和发布日目录需一起迁移。
+
+执行新论文的粗读、精读或归纳时，需要 PATH 上的 Codex CLI 以及访问 `127.0.0.1:7863` 的 WorkBuddy2API。启动 Web 或运行 `scholarradar.automation` 前，将网关的 `WB2API_KEY` 从本机私有配置载入环境。日任务仍使用串行批次、独立会话和 DSF `low`。
+
 ## 安装
 
 在未来持续使用的仓库目录安装依赖。需有 Python 3.12 或更新版本、Node.js 22.12 或更新版本（也可用 Node.js 24）、npm、uv、Codex CLI 和 Poppler 的 `pdftotext`。Ubuntu 可通过 `poppler-utils` 包安装 `pdftotext`。

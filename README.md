@@ -6,6 +6,8 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中积累可复用的�
 
 按[本机部署说明](deploy/README.md)安装依赖、构建前端并启动用户服务。生产环境由 FastAPI 同时提供网站和 API。本机默认访问 [ScholarRadar](http://127.0.0.1:8765/)，工作区中的 `data/archive` 会保留已有归档与模型缓存。界面使用 React 19、TypeScript、Vite 8、HeroUI v3、Tailwind v4 与 Gravity UI 图标。
 
+在 MacBook 或 Ubuntu 上做本地开发，可按[开发机启动步骤](deploy/README.md#本地开发macos-和-linux)以前台进程运行 Web，使用独立归档进行调试。
+
 可以在「流水线」触发当前 arXiv 发布批次，也可以用 `python -m scholarradar.automation --date YYYY-MM-DD` 续跑已有检查点。普通工作日上海时间 10:20 由用户定时器执行同一工作流。筛选设置写入归档根目录，只影响尚未冻结的发布批次。
 
 论文检索使用 SQLite FTS5，索引标题、作者、机构、编号、摘要和粗读结果。点赞和点踩会保留在本地，并在有足够样本时重训逻辑回归。日任务有可用模型时会在筛选前补齐候选向量。冷启动依照关键词、机构和作者的筛选分。
