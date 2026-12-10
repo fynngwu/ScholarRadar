@@ -86,7 +86,7 @@ def _source(root, day, config_path, rss_dir, daily_file):
     return directory, _checkpoint(directory / "source.json", lambda: {"listing": source, "config": config})
 
 
-def _enrich_and_rank(source, config, openalex_path):
+def _enrich_and_rank(source, config, openalex_path, database):
     papers = [paper.copy() for paper in source["papers"]]
     missing = [paper for paper in papers if not paper.get("submitted_at")]
     add_atom(missing, fetch_atom(missing))
@@ -94,7 +94,7 @@ def _enrich_and_rank(source, config, openalex_path):
     openalex = _read(openalex_path) if openalex_path else fetch_openalex(papers)
     if not isinstance(openalex, dict) or not isinstance(openalex.get("papers"), dict):
         raise ValueError("Expected an OpenAlex snapshot with a papers object")
-    ranked = rank(papers, config, openalex, seed=source["publication_date"])
+    ranked = rank(papers, config, openalex, seed=source["publication_date"], preference_database=database)
     return {"papers": papers, "openalex": openalex, "selection": ranked}
 
 
@@ -229,7 +229,7 @@ def run_day(root=ARCHIVE_ROOT, *, publication_date=None, config_path=CONFIG, rss
         config = source["config"]
         listing = source["listing"]
         metadata = _checkpoint(directory / "metadata.json", lambda: _enrich_and_rank(
-            listing, config, openalex_path,
+            listing, config, openalex_path, root / "analysis.sqlite3",
         ))
         selection = metadata["selection"]
         budget = selection["reading_budget"]["historical"]

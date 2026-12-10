@@ -8,10 +8,13 @@ import json
 import math
 from pathlib import Path
 import re
+import sqlite3
 import unicodedata
 from xml.etree.ElementTree import ParseError
 
+from scholarradar.embeddings import DATABASE as PREFERENCES_DATABASE
 from scholarradar.metadata import ID, fetch_openalex, load_papers
+from scholarradar.preferences import DEFAULT_USER, prefilter_relevance, score_papers
 
 
 CONFIG = Path(__file__).with_name("priority.json")
@@ -113,7 +116,7 @@ def _topic_patterns(topics):
     return patterns
 
 
-def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, weights):
+def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, weights, preference):
     title = normalized(paper["title"])
     text = normalized(paper["abstract"])
     matches = [topic for topic, pattern in patterns.items() if pattern.search(title) or pattern.search(text)]
@@ -121,6 +124,7 @@ def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, w
     title_match = any(patterns[topic].search(title) for topic in matches)
     relevance = min(1.0, round(0.32 * len(matches) + 0.10 * title_match
                               + 0.10 * (primary in categories), 4))
+    effective_relevance = relevance if preference is None else prefilter_relevance(preference)
     authors = _authors(paper, metadata)
     institutions = priorities.resolve(authors, paper.get("verified_institutions", []))
     histories = [author["prior_works"] for author in authors
@@ -135,10 +139,13 @@ def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, w
         "authors_truncated": bool(metadata.get("authors_truncated")) and not paper.get("authors"),
         "relevance": relevance, "history_bonus": round(weights["history"] * history, 4),
         "institution_bonus": round(weights["institution"] * institution, 4),
-        "score": round(weights["relevance"] * relevance + weights["history"] * history
+        "score": round(weights["relevance"] * effective_relevance + weights["history"] * history
                        + weights["institution"] * institution, 4),
         "selection": None,
     }
+    if preference is not None:
+        row["preference_probability"] = preference
+        row["preference_relevance"] = effective_relevance
     if mechanisms is not None:
         row["matched_mechanisms"] = [name for name, pattern in mechanisms.items()
                                      if pattern.search(title) or pattern.search(text)]
@@ -195,7 +202,7 @@ def _sample_exploration(rows, main, slots, seed, *, mechanism_based=False):
     return selected
 
 
-def _select(rows, eligible, limit, floor, fraction, seed, *, mechanism_based, audit):
+def _select(rows, eligible, limit, fraction, seed, *, mechanism_based, audit):
     if not mechanism_based:
         slots = math.ceil(fraction * limit)
         main = eligible[:limit - slots]
@@ -204,7 +211,8 @@ def _select(rows, eligible, limit, floor, fraction, seed, *, mechanism_based, au
                                       main, slots, seed)
         return main, explore, slots
 
-    pool = [row for row in rows if row["relevance"] < floor and row["matched_mechanisms"]]
+    eligible_ids = {row["paper_id"] for row in eligible}
+    pool = [row for row in rows if row["paper_id"] not in eligible_ids and row["matched_mechanisms"]]
     if eligible:
         slots = min(math.floor(fraction * limit),
                     math.floor(len(eligible) * fraction / (1 - fraction)))
@@ -214,7 +222,7 @@ def _select(rows, eligible, limit, floor, fraction, seed, *, mechanism_based, au
     slots = min(slots, len(pool))
     main = eligible[:limit - slots]
     audit_pool = [row for row in rows if not row["matched_topics"] and not row["matched_mechanisms"]
-                  and row["relevance"] < floor]
+                  and row["paper_id"] not in eligible_ids]
     if audit and slots > 1 and audit_pool:
         explore = _sample_exploration(pool, main, slots - 1, seed, mechanism_based=True)
         # Reuse one mechanism seat to measure misses beyond both vocabularies.
@@ -227,7 +235,8 @@ def _select(rows, eligible, limit, floor, fraction, seed, *, mechanism_based, au
     return main, explore, slots
 
 
-def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
+def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar",
+         preference_database=None, user_id=DEFAULT_USER):
     if not isinstance(papers, list):
         raise ValueError("Expected a JSON array of papers or an arXiv Atom feed")
     daily_budget = config["daily_budget"]
@@ -256,6 +265,7 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
         raise ValueError("Weights must contain relevance, history and institution and sum to 1")
 
     papers = _latest(papers)
+    preferences = score_papers(preference_database, papers.values(), user_id) if preference_database else {}
     metadata = (metadata or {}).get("papers", {})
     priorities = Priorities(config)
     patterns = _topic_patterns(config["topics"])
@@ -263,12 +273,12 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar"):
                   if "exploration_mechanisms" in config else None)
     categories = set(config["preferred_categories"])
     rows = [_rank_paper(p, metadata.get(pid.casefold(), {}), priorities, patterns, mechanisms,
-                       categories, weights)
+                       categories, weights, preferences.get(pid))
             for pid, p in papers.items()]
     rows.sort(key=lambda row: (-row["score"], -row["relevance"], row["paper_id"]))
     limit = min(budget, len(rows))
-    eligible = [row for row in rows if row["relevance"] >= floor]
-    main, explore, slots = _select(rows, eligible, limit, floor, fraction, seed,
+    eligible = [row for row in rows if row.get("preference_relevance", row["relevance"]) >= floor]
+    main, explore, slots = _select(rows, eligible, limit, fraction, seed,
                                    mechanism_based=mechanisms is not None,
                                    audit=config.get("exploration_audit", False))
     for row in main:
@@ -304,6 +314,8 @@ def main():
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--budget", type=int, help="Override the frontier allocation for this run")
     parser.add_argument("--seed", default="scholarradar", help="Use a date or a batch identifier for replay")
+    parser.add_argument("--database", type=Path, default=PREFERENCES_DATABASE, help="Read optional preferences from SQLite")
+    parser.add_argument("--user", default=DEFAULT_USER)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--metadata", type=Path, help="Read a saved OpenAlex metadata snapshot")
     source.add_argument("--fetch-openalex", type=Path, help="Fetch public OpenAlex metadata into a new snapshot")
@@ -325,11 +337,12 @@ def main():
             with args.fetch_openalex.open("x", encoding="utf-8") as snapshot:
                 json.dump(metadata, snapshot, ensure_ascii=False, indent=2)
                 snapshot.write("\n")
-        result = rank(papers, config, metadata, budget=args.budget, seed=args.seed)
+        result = rank(papers, config, metadata, budget=args.budget, seed=args.seed,
+                      preference_database=args.database, user_id=args.user)
         if metadata is not None:
             result["metadata"] = {key: value for key, value in metadata.items() if key != "papers"}
         print(json.dumps(result, ensure_ascii=False, indent=2))
-    except (ValueError, OSError, KeyError, TypeError, ParseError) as error:
+    except (ValueError, OSError, KeyError, TypeError, ParseError, sqlite3.Error) as error:
         parser.exit(2, f"Prefilter input error: {error}\n")
 
 

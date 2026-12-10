@@ -18,6 +18,22 @@ python3 -m scholarradar.embeddings similar 2612.11742 --limit 5
 
 向量保存在归档的 `analysis.sqlite3`，也可在子命令前用 `--database` 指定其他 SQLite 文件。每批单独提交，重复输入复用同版本同内容的向量，新版本保留独立记录，同版内容修订时重算。`similar` 查询已缓存的论文，可用 `--version` 指定查询版本，候选取每篇论文的最新缓存版本。两条命令均返回 JSON。
 
+## 论文评价与个性化排序
+
+安装训练依赖后，可用自己的论文 ID 替换下例的两个 ID。
+
+```bash
+python3 -m pip install -r requirements-preferences.txt
+python3 -m scholarradar.preferences rate 2612.11741 like
+python3 -m scholarradar.preferences rate 2612.11787 dislike
+python3 -m scholarradar.preferences train
+python3 -m scholarradar.preferences recommend --limit 10
+```
+
+`rate` 再次提交可改票，使用 `cancel` 可取消。真实变更会使旧模型失效，再运行 `train` 即用当前评价重训。默认用户为 `local`，可在子命令前加 `--user` 和 `--database`。至少需要两条已有向量的有效评价，其中至少一条点赞，且训练集需要显式或抽样负例。`recommend` 默认排出当前未评价的缓存论文，也可传入一组论文 ID。评分和筛选可直接读取 SQLite 中的模型参数，训练时才需要 scikit-learn。
+
+执行 `prefilter` 或生成新的日任务计划时，有模型和匹配当前版本、内容的向量才使用偏好分。其余候选继续使用关键词筛选。日常可先对 `daily.json` 运行 `embeddings index`，再用同一个快照运行 `prefilter` 或 `pipeline run --daily-file`。日任务沿用首次生成的筛选检查点，历史候选发现仍走原有四路。 [验收与模型说明](experiments/t09-3-preferences/README.md)
+
 ## 完整日任务与归档
 
 `run` 串联 arXiv RSS 采集、Atom 和 OpenAlex 元数据补全、前沿及历史候选筛选、DSF 粗读与 Markdown 日报。按 RSS 的 arXiv 发布日归档，首次提交时间单独保留。默认预算每日 50 篇，前沿最多 30 篇，历史最多 20 篇。粗读沿用 DSF `low` 和 Codex，批次使用独立会话并串行执行。网关配置见下文。

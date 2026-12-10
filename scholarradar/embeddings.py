@@ -69,6 +69,10 @@ class GTEEncoder:
             return torch.nn.functional.normalize(pooled, dim=1).cpu().tolist()
 
 
+def paper_text(title, abstract):
+    return " [SEP] ".join(" ".join(field.split()) for field in (title, abstract))
+
+
 def _papers(rows):
     if not isinstance(rows, list):
         raise ValueError("Expected a paper list or an object with a papers list")
@@ -79,13 +83,13 @@ def _papers(rows):
         fields = [row.get(key) for key in ("paper_id", "title", "abstract")]
         if not all(isinstance(field, str) and field.strip() for field in fields):
             raise ValueError("Each paper needs a nonempty paper_id, title and abstract")
-        paper_id, title, abstract = (" ".join(field.split()) for field in fields)
+        paper_id, title = (" ".join(field.split()) for field in fields[:2])
         version = str(row.get("version"))
         if version != "openalex":
             if not version.isascii() or not version.isdecimal() or int(version) < 1:
                 raise ValueError(f"Invalid version for {paper_id}")
             version = str(int(version))
-        text = f"{title} [SEP] {abstract}"
+        text = paper_text(title, fields[2])
         paper = (title, text, sha256(text.encode("utf-8")).hexdigest())
         key = (paper_id, version)
         if papers.setdefault(key, paper) != paper:

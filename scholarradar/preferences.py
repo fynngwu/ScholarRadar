@@ -1,0 +1,271 @@
+"""Store paper feedback, fit user-specific preferences, and rank cached papers."""
+
+import argparse
+from contextlib import closing
+from dataclasses import dataclass
+from hashlib import sha256
+from heapq import nsmallest
+import json
+from math import fsum, tanh
+from pathlib import Path
+from random import Random
+import sqlite3
+from struct import Struct
+
+from scholarradar.embeddings import DATABASE, DIMENSIONS, REPRESENTATION, VECTOR, paper_text
+from scholarradar.metadata import ID
+
+
+DEFAULT_USER = "local"
+MIN_EXPLICIT = 2
+MAX_BACKGROUND = 5000
+C = 0.05
+V = 0.8
+S = 5.0
+COEFFICIENTS = Struct(f"<{DIMENSIONS}d")
+SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS paper_feedback (
+    user_id TEXT NOT NULL,
+    paper_id TEXT NOT NULL,
+    vote INTEGER NOT NULL CHECK (vote IN (-1, 0, 1)),
+    PRIMARY KEY (user_id, paper_id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS preference_models (
+    user_id TEXT PRIMARY KEY,
+    representation TEXT NOT NULL,
+    coefficients BLOB NOT NULL CHECK (length(coefficients) = {COEFFICIENTS.size}),
+    intercept REAL NOT NULL,
+    training TEXT NOT NULL
+) WITHOUT ROWID;
+"""
+
+
+@dataclass(frozen=True)
+class PreferenceModel:
+    coefficients: tuple
+    intercept: float
+    training: dict
+
+    def probability(self, vector):
+        logit = self.intercept + fsum(a * b for a, b in zip(self.coefficients, VECTOR.unpack(vector), strict=True))
+        return 0.5 + 0.5 * tanh(logit / 2)
+
+
+def _paper_id(value):
+    value = value.strip()
+    if not value:
+        raise ValueError("Paper ID must be nonempty")
+    match = ID.fullmatch(value)
+    return match["id"] if match else value
+
+
+def _has_table(store, name):
+    return store.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def _write_store(database):
+    database = Path(database)
+    database.parent.mkdir(parents=True, exist_ok=True)
+    return sqlite3.connect(database, timeout=30)
+
+
+def _read_store(database):
+    return sqlite3.connect(Path(database).resolve().as_uri() + "?mode=ro", uri=True)
+
+
+def set_feedback(database, user_id, paper_id, vote):
+    """Persist +1, -1, or 0 (cancel) and invalidate the model on real changes."""
+    paper_id = _paper_id(paper_id)
+    if not user_id.strip() or type(vote) is not int or vote not in (-1, 0, 1):
+        raise ValueError("A user ID and a vote of -1, 0 or 1 are required")
+    with closing(_write_store(database)) as store:
+        store.executescript(SCHEMA)
+        with store:
+            if vote == 0:
+                update = store.execute("UPDATE paper_feedback SET vote = 0 WHERE user_id = ? AND paper_id = ? AND vote != 0",
+                                       (user_id, paper_id))
+            else:
+                update = store.execute("""
+                    INSERT INTO paper_feedback VALUES (?, ?, ?)
+                    ON CONFLICT (user_id, paper_id) DO UPDATE SET vote = excluded.vote
+                    WHERE paper_feedback.vote != excluded.vote
+                """, (user_id, paper_id, vote))
+            if update.rowcount:
+                store.execute("DELETE FROM preference_models WHERE user_id = ?", (user_id,))
+    return {"user_id": user_id, "paper_id": paper_id, "vote": vote, "changed": bool(update.rowcount)}
+
+
+def _feedback(store, user_id):
+    return dict(store.execute("SELECT paper_id, vote FROM paper_feedback WHERE user_id = ?", (user_id,)))
+
+
+def _embedding_ids(store):
+    return (paper_id for paper_id, in store.execute("""
+        SELECT DISTINCT paper_id FROM paper_embeddings WHERE representation = ? ORDER BY paper_id
+    """, (REPRESENTATION,)))
+
+
+def _embedding(store, paper_id, version=None):
+    return store.execute("""
+        SELECT version, title, content_hash, embedding FROM paper_embeddings
+        WHERE representation = ? AND paper_id = ? AND version = COALESCE(?, version)
+        ORDER BY CAST(version AS INTEGER) DESC LIMIT 1
+    """, (REPRESENTATION, paper_id, version)).fetchone()
+
+
+def _sample_weights(positive, negative, background):
+    total = positive + negative + background
+    normalizer = V * negative + (1 - V) * background
+    return (total / positive, total * S * V / normalizer, total * S * (1 - V) / normalizer)
+
+
+def prefilter_relevance(probability):
+    """Remove the training weights' S:1 prior odds for the prefilter's relevance scale."""
+    return S * probability / (1 - probability + S * probability)
+
+
+def train_preferences(database, user_id=DEFAULT_USER, *, seed=0, holdout_ids=()):
+    """Train from current feedback. Holdouts are withheld from all three training groups."""
+    if not user_id.strip():
+        raise ValueError("User ID must be nonempty")
+    holdout = {_paper_id(value) for value in holdout_ids}
+    with closing(_write_store(database)) as store:
+        store.executescript(SCHEMA)
+        store.execute("BEGIN")
+        feedback = _feedback(store, user_id)
+        available = set(_embedding_ids(store)) - holdout if _has_table(store, "paper_embeddings") else set()
+        positive = sorted(key for key, vote in feedback.items() if vote == 1 and key in available)
+        negative = sorted(key for key, vote in feedback.items() if vote == -1 and key in available)
+        counts = {"positive": len(positive), "explicit_negative": len(negative), "random_negative": 0}
+        if not positive or len(positive) + len(negative) < MIN_EXPLICIT:
+            return {"status": "insufficient_feedback", **counts}
+        pool = sorted(available - feedback.keys())
+        background = Random(seed).sample(pool, min(MAX_BACKGROUND, len(pool)))
+        counts["random_negative"] = len(background)
+        if not negative and not background:
+            return {"status": "insufficient_negatives", **counts}
+        training_ids = [*positive, *negative, *background]
+        vectors = b"".join(_embedding(store, key)[3] for key in training_ids)
+
+    try:
+        import numpy as np
+        from sklearn.linear_model import LogisticRegression
+    except ImportError as error:
+        raise ValueError("Install requirements-preferences.txt to train the preference model") from error
+
+    wp, wn, wr = _sample_weights(len(positive), len(negative), len(background))
+    labels = [1] * len(positive) + [0] * (len(negative) + len(background))
+    weights = [wp] * len(positive) + [wn] * len(negative) + [wr] * len(background)
+    regularization = {"alpha": 1 / C} if "alpha" in LogisticRegression().get_params() else {"C": C}
+    classifier = LogisticRegression(solver="lbfgs", max_iter=1000, tol=1e-7, **regularization)
+    classifier.fit(np.frombuffer(vectors, dtype="<f4").reshape(-1, DIMENSIONS), labels, sample_weight=weights)
+    training = {**counts, "C": C, "V": V, "S": S, "seed": seed,
+                "weights": {"positive": wp, "explicit_negative": wn, "random_negative": wr}}
+    with closing(_write_store(database)) as store, store:
+        store.execute("BEGIN IMMEDIATE")
+        if feedback != _feedback(store, user_id):
+            raise ValueError("Feedback changed during training. Run train again with the current feedback.")
+        store.execute("""
+            INSERT INTO preference_models VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET representation = excluded.representation,
+                coefficients = excluded.coefficients, intercept = excluded.intercept, training = excluded.training
+        """, (user_id, REPRESENTATION, COEFFICIENTS.pack(*classifier.coef_[0]),
+              float(classifier.intercept_[0]), json.dumps(training)))
+    return {"status": "trained", **training}
+
+
+def _load_model(store, user_id):
+    if not _has_table(store, "preference_models"):
+        return None
+    row = store.execute("""
+        SELECT coefficients, intercept, training FROM preference_models WHERE user_id = ? AND representation = ?
+    """, (user_id, REPRESENTATION)).fetchone()
+    return PreferenceModel(COEFFICIENTS.unpack(row[0]), row[1], json.loads(row[2])) if row else None
+
+
+def load_model(database, user_id=DEFAULT_USER):
+    if not Path(database).is_file():
+        return None
+    with closing(_read_store(database)) as store:
+        return _load_model(store, user_id)
+
+
+def score_papers(database, papers, user_id=DEFAULT_USER):
+    """Score exact cached candidate versions, leaving missing candidates for the existing prefilter."""
+    scores = {}
+    if not Path(database).is_file():
+        return scores
+    with closing(_read_store(database)) as store:
+        store.execute("BEGIN")
+        model = _load_model(store, user_id)
+        if model is None or not _has_table(store, "paper_embeddings"):
+            return scores
+        for paper in papers:
+            key = paper["paper_id"]
+            embedding = _embedding(store, key, str(paper["version"]))
+            if embedding is not None:
+                digest = sha256(paper_text(paper["title"], paper["abstract"]).encode("utf-8")).hexdigest()
+                if digest == embedding[2]:
+                    scores[key] = model.probability(embedding[3])
+    return scores
+
+
+def _scored_embeddings(store, model, keys):
+    for key in keys:
+        if row := _embedding(store, key):
+            version, title, _, vector = row
+            yield model.probability(vector), key, version, title
+
+
+def recommend(database, user_id=DEFAULT_USER, *, limit=10, paper_ids=()):
+    if limit < 1:
+        raise ValueError("Limit must be positive")
+    fallback = {"status": "fallback", "papers": []}
+    if not Path(database).is_file():
+        return fallback
+    with closing(_read_store(database)) as store:
+        store.execute("BEGIN")
+        model = _load_model(store, user_id)
+        if model is None or not _has_table(store, "paper_embeddings"):
+            return fallback
+        if paper_ids:
+            keys = dict.fromkeys(map(_paper_id, paper_ids))
+        else:
+            rated = {key for key, vote in _feedback(store, user_id).items() if vote}
+            keys = (key for key in _embedding_ids(store) if key not in rated)
+        ranked = nsmallest(limit, _scored_embeddings(store, model, keys), key=lambda row: (-row[0], row[1]))
+    return {"status": "personalized", "papers": [
+        {"paper_id": key, "version": version, "title": title, "probability": p, "score": 200 * p - 100}
+        for p, key, version, title in ranked
+    ]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", type=Path, default=DATABASE)
+    parser.add_argument("--user", default=DEFAULT_USER)
+    commands = parser.add_subparsers(dest="command", required=True)
+    rate = commands.add_parser("rate", help="Like, dislike or cancel a paper rating")
+    rate.add_argument("paper_id")
+    rate.add_argument("vote", choices=("like", "dislike", "cancel"))
+    train = commands.add_parser("train", help="Train or replace the saved model from current feedback")
+    train.add_argument("--seed", type=int, default=0)
+    ranking = commands.add_parser("recommend", help="Rank unread cached candidates or the supplied paper IDs")
+    ranking.add_argument("paper_ids", nargs="*")
+    ranking.add_argument("--limit", type=int, default=10)
+    args = parser.parse_args()
+    try:
+        if args.command == "rate":
+            votes = {"like": 1, "dislike": -1, "cancel": 0}
+            result = set_feedback(args.database, args.user, args.paper_id, votes[args.vote])
+        elif args.command == "train":
+            result = train_preferences(args.database, args.user, seed=args.seed)
+        else:
+            result = recommend(args.database, args.user, limit=args.limit, paper_ids=args.paper_ids)
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        parser.exit(2, f"Paper preferences error: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
