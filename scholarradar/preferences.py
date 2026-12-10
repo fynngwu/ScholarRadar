@@ -12,7 +12,7 @@ from random import Random
 import sqlite3
 from struct import Struct
 
-from scholarradar.embeddings import DATABASE, DIMENSIONS, REPRESENTATION, VECTOR, paper_text
+from scholarradar.embeddings import DATABASE, DIMENSIONS, INBOX_SNAPSHOT, REPRESENTATION, VECTOR, paper_text
 from scholarradar.metadata import ID
 
 
@@ -20,6 +20,8 @@ DEFAULT_USER = "local"
 MIN_EXPLICIT = 2
 MAX_BACKGROUND = 5000
 C = 0.05
+PCA_C = 0.1
+PCA_DIMENSIONS = 256
 V = 0.8
 S = 5.0
 COEFFICIENTS = Struct(f"<{DIMENSIONS}d")
@@ -36,6 +38,17 @@ CREATE TABLE IF NOT EXISTS preference_models (
     coefficients BLOB NOT NULL CHECK (length(coefficients) = {COEFFICIENTS.size}),
     intercept REAL NOT NULL,
     training TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS imported_feedback (
+    user_id TEXT NOT NULL,
+    paper_id TEXT NOT NULL,
+    vote INTEGER NOT NULL CHECK (vote IN (-1, 1)),
+    PRIMARY KEY (user_id, paper_id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS preference_background (
+    user_id TEXT NOT NULL,
+    paper_id TEXT NOT NULL,
+    PRIMARY KEY (user_id, paper_id)
 ) WITHOUT ROWID;
 """
 
@@ -81,22 +94,57 @@ def set_feedback(database, user_id, paper_id, vote):
     with closing(_write_store(database)) as store:
         store.executescript(SCHEMA)
         with store:
-            if vote == 0:
-                update = store.execute("UPDATE paper_feedback SET vote = 0 WHERE user_id = ? AND paper_id = ? AND vote != 0",
-                                       (user_id, paper_id))
-            else:
-                update = store.execute("""
+            store.execute("BEGIN IMMEDIATE")
+            current = _feedback(store, user_id).get(paper_id, 0)
+            changed = current != vote
+            if changed:
+                store.execute("""
                     INSERT INTO paper_feedback VALUES (?, ?, ?)
                     ON CONFLICT (user_id, paper_id) DO UPDATE SET vote = excluded.vote
-                    WHERE paper_feedback.vote != excluded.vote
                 """, (user_id, paper_id, vote))
-            if update.rowcount:
                 store.execute("DELETE FROM preference_models WHERE user_id = ?", (user_id,))
-    return {"user_id": user_id, "paper_id": paper_id, "vote": vote, "changed": bool(update.rowcount)}
+    return {"user_id": user_id, "paper_id": paper_id, "vote": vote, "changed": changed}
 
 
 def _feedback(store, user_id):
-    return dict(store.execute("SELECT paper_id, vote FROM paper_feedback WHERE user_id = ?", (user_id,)))
+    imported = _imported_feedback(store, user_id) if _has_table(store, "imported_feedback") else {}
+    local = dict(store.execute("SELECT paper_id, vote FROM paper_feedback WHERE user_id = ?", (user_id,)))
+    return {**imported, **local}
+
+
+def _imported_feedback(store, user_id):
+    return dict(store.execute("SELECT paper_id, vote FROM imported_feedback WHERE user_id = ?", (user_id,)))
+
+
+def _background(store, user_id):
+    return {paper_id for paper_id, in store.execute(
+        "SELECT paper_id FROM preference_background WHERE user_id = ?", (user_id,))}
+
+
+def import_preferences(database, votes, background_ids, user_id=DEFAULT_USER):
+    """Replace a local import atomically while retaining local vote overrides."""
+    if not user_id.strip() or any(type(vote) is not int or vote not in (-1, 1) for vote in votes.values()):
+        raise ValueError("Imported votes must be explicit positive or negative ratings")
+    normalized = {_paper_id(paper_id): vote for paper_id, vote in votes.items()}
+    if len(normalized) != len(votes):
+        raise ValueError("Duplicate canonical paper IDs in the imported votes")
+    pool = {_paper_id(value) for value in background_ids}
+    if len(pool - normalized.keys()) <= PCA_DIMENSIONS:
+        raise ValueError(f"PCA needs at least {PCA_DIMENSIONS + 1} unrated background papers")
+    with closing(_write_store(database)) as store:
+        store.executescript(SCHEMA)
+        with store:
+            store.execute("BEGIN IMMEDIATE")
+            if normalized == _imported_feedback(store, user_id) and pool == _background(store, user_id):
+                return False
+            store.execute("DELETE FROM imported_feedback WHERE user_id = ?", (user_id,))
+            store.execute("DELETE FROM preference_background WHERE user_id = ?", (user_id,))
+            store.executemany("INSERT INTO imported_feedback VALUES (?, ?, ?)",
+                              ((user_id, paper_id, vote) for paper_id, vote in normalized.items()))
+            store.executemany("INSERT INTO preference_background VALUES (?, ?)",
+                              ((user_id, paper_id) for paper_id in sorted(pool)))
+            store.execute("DELETE FROM preference_models WHERE user_id = ?", (user_id,))
+    return True
 
 
 def read_feedback(database, user_id=DEFAULT_USER):
@@ -131,7 +179,7 @@ def prefilter_relevance(probability):
     return S * probability / (1 - probability + S * probability)
 
 
-def train_preferences(database, user_id=DEFAULT_USER, *, seed=0, holdout_ids=()):
+def train_preferences(database, user_id=DEFAULT_USER, *, seed=0, holdout_ids=(), use_pca=None, persist=True):
     """Train from current feedback. Holdouts are withheld from all three training groups."""
     if not user_id.strip():
         raise ValueError("User ID must be nonempty")
@@ -140,22 +188,32 @@ def train_preferences(database, user_id=DEFAULT_USER, *, seed=0, holdout_ids=())
         store.executescript(SCHEMA)
         store.execute("BEGIN")
         feedback = _feedback(store, user_id)
+        curated = _background(store, user_id)
+        if use_pca is None:
+            use_pca = bool(curated)
         available = set(_embedding_ids(store)) - holdout if _has_table(store, "paper_embeddings") else set()
         positive = sorted(key for key, vote in feedback.items() if vote == 1 and key in available)
         negative = sorted(key for key, vote in feedback.items() if vote == -1 and key in available)
         counts = {"positive": len(positive), "explicit_negative": len(negative), "random_negative": 0}
         if not positive or len(positive) + len(negative) < MIN_EXPLICIT:
             return {"status": "insufficient_feedback", **counts}
-        pool = sorted(available - feedback.keys())
+        pool = sorted((available & curated if curated else available) - feedback.keys())
         background = Random(seed).sample(pool, min(MAX_BACKGROUND, len(pool)))
         counts["random_negative"] = len(background)
         if not negative and not background:
             return {"status": "insufficient_negatives", **counts}
         training_ids = [*positive, *negative, *background]
-        vectors = b"".join(_embedding(store, key)[3] for key in training_ids)
+        explicit = set(positive + negative)
+        vectors = b"".join(
+            ((key in explicit and _embedding(store, key, INBOX_SNAPSHOT)) or _embedding(store, key))[3]
+            for key in training_ids
+        )
 
+    if use_pca and len(background) <= PCA_DIMENSIONS:
+        return {"status": "insufficient_pca_corpus", **counts}
     try:
         import numpy as np
+        from sklearn.decomposition import PCA
         from sklearn.linear_model import LogisticRegression
     except ImportError as error:
         raise ValueError("Install requirements-preferences.txt to train the preference model") from error
@@ -163,21 +221,38 @@ def train_preferences(database, user_id=DEFAULT_USER, *, seed=0, holdout_ids=())
     wp, wn, wr = _sample_weights(len(positive), len(negative), len(background))
     labels = [1] * len(positive) + [0] * (len(negative) + len(background))
     weights = [wp] * len(positive) + [wn] * len(negative) + [wr] * len(background)
-    regularization = {"alpha": 1 / C} if "alpha" in LogisticRegression().get_params() else {"C": C}
+    features = np.frombuffer(vectors, dtype="<f4").reshape(-1, DIMENSIONS).astype(np.float64)
+    c = PCA_C if use_pca else C
+    if use_pca:
+        projection = PCA(PCA_DIMENSIONS, svd_solver="randomized", random_state=seed)
+        projection.fit(features[-len(background):])
+        features = projection.transform(features)
+    regularization = {"alpha": 1 / c} if "alpha" in LogisticRegression().get_params() else {"C": c}
     classifier = LogisticRegression(solver="lbfgs", max_iter=1000, tol=1e-7, **regularization)
-    classifier.fit(np.frombuffer(vectors, dtype="<f4").reshape(-1, DIMENSIONS), labels, sample_weight=weights)
-    training = {**counts, "C": C, "V": V, "S": S, "seed": seed,
+    classifier.fit(features, labels, sample_weight=weights)
+    coefficients = classifier.coef_[0]
+    intercept = float(classifier.intercept_[0])
+    training = {**counts, "C": c, "V": V, "S": S, "seed": seed,
+                "dimensions": features.shape[1],
                 "weights": {"positive": wp, "explicit_negative": wn, "random_negative": wr}}
+    if use_pca:
+        # Compose the two affine maps so existing exact-version scorers need only one dot product.
+        coefficients = coefficients @ projection.components_
+        intercept -= float(projection.mean_ @ coefficients)
+        training["pca_explained_variance"] = float(projection.explained_variance_ratio_.sum())
+    if not persist:
+        return {"status": "trained", "model": PreferenceModel(tuple(coefficients), intercept, training), **training}
     with closing(_write_store(database)) as store, store:
         store.execute("BEGIN IMMEDIATE")
         if feedback != _feedback(store, user_id):
             raise ValueError("Feedback changed during training. Run train again with the current feedback.")
+        if curated != _background(store, user_id):
+            raise ValueError("The background pool changed during training. Run train again.")
         store.execute("""
             INSERT INTO preference_models VALUES (?, ?, ?, ?, ?)
             ON CONFLICT (user_id) DO UPDATE SET representation = excluded.representation,
                 coefficients = excluded.coefficients, intercept = excluded.intercept, training = excluded.training
-        """, (user_id, REPRESENTATION, COEFFICIENTS.pack(*classifier.coef_[0]),
-              float(classifier.intercept_[0]), json.dumps(training)))
+        """, (user_id, REPRESENTATION, COEFFICIENTS.pack(*coefficients), intercept, json.dumps(training)))
     return {"status": "trained", **training}
 
 
@@ -197,14 +272,15 @@ def load_model(database, user_id=DEFAULT_USER):
         return _load_model(store, user_id)
 
 
-def score_papers(database, papers, user_id=DEFAULT_USER):
+def score_papers(database, papers, user_id=DEFAULT_USER, *, model=None):
     """Score exact cached candidate versions, leaving missing candidates for the existing prefilter."""
     scores = {}
     if not Path(database).is_file():
         return scores
     with closing(_read_store(database)) as store:
         store.execute("BEGIN")
-        model = _load_model(store, user_id)
+        if model is None:
+            model = _load_model(store, user_id)
         if model is None or not _has_table(store, "paper_embeddings"):
             return scores
         for paper in papers:

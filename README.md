@@ -6,6 +6,8 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中积累可复用的�
 
 按[本机部署说明](deploy/README.md)安装依赖、构建前端并启动用户服务。生产环境由 FastAPI 同时提供网站和 API。本机默认访问 [ScholarRadar](http://127.0.0.1:8765/)，工作区中的 `data/archive` 会保留已有归档与模型缓存。界面使用 React 19、TypeScript、Vite 8、HeroUI v3、Tailwind v4 与 Gravity UI 图标。
 
+在 MacBook 或 Ubuntu 上做本地开发，可按[开发机启动步骤](deploy/README.md#本地开发macos-和-linux)以前台进程运行 Web，使用独立归档进行调试。
+
 可以在「流水线」触发当前 arXiv 发布批次，也可以用 `python -m scholarradar.automation --date YYYY-MM-DD` 续跑已有检查点。普通工作日上海时间 10:20 由用户定时器执行同一工作流。筛选设置写入归档根目录，只影响尚未冻结的发布批次。
 
 论文检索使用 SQLite FTS5，索引标题、作者、机构、编号、摘要和粗读结果。点赞和点踩会保留在本地，并在有足够样本时重训逻辑回归。日任务有可用模型时会在筛选前补齐候选向量。冷启动依照关键词、机构和作者的筛选分。
@@ -13,6 +15,12 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中积累可复用的�
 粗读默认覆盖最多 50 篇。精读默认选 2 篇，从版本化 arXiv PDF 或受支持的开放仓储提取正文，保存逐字引句、页码和 PDF 指纹。新增候选思想与已有知识中的相关条目联合归纳，记录适用条件、复杂度、局限、别名和引用。科研灵感附上实验设计、基线、指标与证伪条件。可在流水线查看恢复状态、会话数和 Token 用量。每日目标为 5–10 Credit，账单金额以 WorkBuddy2API 请求日志为准。
 
 个性化推荐计划见 [路线图](ROADMAP.md)。真实日刊与模型实测见 [项目进度](PROGRESS.md)、[T09 低成本粗读验证](experiments/t09/README.md) 和 [T08 串行多篇验证](experiments/t08/README.md)。
+
+## Scholar Inbox 偏好迁移与 Digest 对照
+
+用 Playwright CLI 首次手动登录 Scholar Inbox 后，可以直接导出已有的赞踩和推荐设置，用它们训练本地的 GTE-Large、256 维 PCA 和加权逻辑回归模型。已读和收藏用于排除随机负样本。按一到多个 arXiv 公告日重放历史 Digest，可比较采集覆盖率、Top-K 重合率和共同论文排序，并追查逐篇分差。浏览器配置、登录状态、反馈、模型和详细对照都保存在本机。 [安装与复跑步骤](experiments/inbox-alignment/README.md)
+
+默认采集 10 个完整 RSS 档案，涵盖计算机科学、数学、电气工程与系统科学、统计、经济、定量生物、定量金融、天体物理、物理学和量子物理。可用 `scholarradar.daily --all-archives` 抓取全部 arXiv 档案，或在本地归档目录的 `settings.json` 中自定义 `daily_categories`。同一篇论文的档案交叉列表按 arXiv ID 合并。
 
 ## 本地论文向量与相似检索
 

@@ -21,6 +21,20 @@ class PrefilterTests(TestCase):
         self.config.pop("weights")
         self.config.pop("exploration_mechanisms")
 
+    def test_topic_and_author_weights_compose_with_semantic_relevance(self):
+        paper = candidate(1, authors=[{"name": "Jane Doe"}])
+        metadata = {"papers": {paper["paper_id"]: {"authors": [
+            {"name": "Jane Doe", "openalex_id": "https://openalex.org/A1"},
+        ]}}}
+        self.config.update(author_weights={"Jane Doe": -0.2, "https://openalex.org/A1": 0.1},
+                           topic_weights={"routing": 0.4}, minimum_relevance=0.5, exploration_fraction=0)
+        with patch("scholarradar.prefilter.score_papers", return_value={paper["paper_id"]: 0.03}):
+            row, = rank([paper], self.config, metadata, budget=1, preference_database="test")["papers"]
+        self.assertEqual(row["selection"], "relevance")
+        self.assertEqual(row["author_bonus"], 0.1)
+        self.assertGreater(row["topic_bonus"], 0)
+        self.assertLess(row["preference_relevance"], 0.5)
+
     def test_atom_retains_versions_categories_and_author_affiliations(self):
         source = """<feed xmlns="http://www.w3.org/2005/Atom"
              xmlns:arxiv="http://arxiv.org/schemas/atom">

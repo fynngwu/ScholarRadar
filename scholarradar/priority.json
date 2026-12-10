@@ -7,7 +7,7 @@
   "minimum_relevance": 0.35,
   "weights": {"relevance": 0.55, "history": 0.15, "institution": 0.30},
   "preferred_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET", "math.CO", "math.NA", "cs.CL", "cs.RO", "eess.SY"],
-  "daily_categories": ["math.OC", "cs.DS", "cs.AI", "cs.LG", "cs.DC", "cs.PF", "cs.AR", "cs.ET", "math.CO", "math.NA", "cs.CL", "cs.RO", "eess.SY", "stat.ME", "astro-ph.IM", "econ.EM", "eess.SP"],
+  "daily_categories": ["cs", "math", "eess", "stat", "econ", "q-bio", "q-fin", "astro-ph", "physics", "quant-ph"],
   "exploration_mechanisms": {
     "structured decomposition": ["problem decomposition", "domain decomposition", "low rank approximation", "low rank decomposition", "operator splitting", "divide and conquer", "hierarchical decomposition"],
     "cheap screening and staged refinement": ["coarse to fine", "multi fidelity", "importance sampling", "early stopping", "branch and bound", "active set", "candidate pruning", "screening rule"],

@@ -564,6 +564,11 @@ def completed_paper_ids(database: Path) -> set[str]:
     if not database.is_file():
         return set()
     with closing(sqlite3.connect(database)) as store:
+        tables, = store.execute("""
+            SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('paper_results', 'batch_calls')
+        """).fetchone()
+        if tables != 2:
+            return set()
         return {paper_id for paper_id, in store.execute("""
             SELECT DISTINCT json_extract(paper.value, '$.paper_id')
             FROM paper_results AS result JOIN batch_calls AS batch ON result.call_id = batch.id,

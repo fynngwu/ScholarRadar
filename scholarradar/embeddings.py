@@ -6,6 +6,7 @@ from hashlib import sha256
 from heapq import nlargest
 import json
 import math
+import os
 from pathlib import Path
 import sqlite3
 from struct import Struct
@@ -16,6 +17,7 @@ MODEL = "thenlper/gte-large"
 REVISION = "4bef63f39fcc5e2d6b0aae83089f307af4970164"
 MAX_TOKENS = 512
 DIMENSIONS = 1024
+INBOX_SNAPSHOT = "scholar-inbox"
 VECTOR = Struct(f"<{DIMENSIONS}f")
 REPRESENTATION = f"{MODEL}@{REVISION}:title-sep-abstract:mean-l2:{MAX_TOKENS}:v1"
 DATABASE = Path("data/archive/analysis.sqlite3")
@@ -57,6 +59,8 @@ class GTEEncoder:
         options = {"revision": REVISION, "local_files_only": offline}
         self.tokenizer = AutoTokenizer.from_pretrained(MODEL, **options)
         self.model = AutoModel.from_pretrained(MODEL, use_safetensors=True, **options).to(self.device).eval()
+        if self.device.type == "mps":
+            self.model.half()
 
     def __call__(self, texts):
         torch = self.torch
@@ -85,7 +89,7 @@ def _papers(rows):
             raise ValueError("Each paper needs a nonempty paper_id, title and abstract")
         paper_id, title = (" ".join(field.split()) for field in fields[:2])
         version = str(row.get("version"))
-        if version != "openalex":
+        if version not in ("openalex", INBOX_SNAPSHOT):
             if not version.isascii() or not version.isdecimal() or int(version) < 1:
                 raise ValueError(f"Invalid version for {paper_id}")
             version = str(int(version))
@@ -136,6 +140,13 @@ def index_papers(database, rows, *, batch_size=8, encoder=None, device="cpu", of
             "elapsed_seconds": perf_counter() - started}
 
 
+def index_for_preferences(database, papers):
+    return index_papers(database, sorted(papers, key=lambda row: len(row["abstract"])),
+                        batch_size=int(os.environ.get("SCHOLARRADAR_EMBEDDING_BATCH_SIZE", "8")),
+                        device=os.environ.get("SCHOLARRADAR_EMBEDDING_DEVICE", "cpu"),
+                        offline=os.environ.get("SCHOLARRADAR_EMBEDDINGS_OFFLINE", "0") == "1")
+
+
 def similar_papers(database, paper_id, *, version=None, limit=5):
     if limit < 1:
         raise ValueError("Limit must be positive")
@@ -153,12 +164,12 @@ def similar_papers(database, paper_id, *, version=None, limit=5):
         candidates = store.execute("""
             WITH latest AS (
                 SELECT paper_id, COALESCE(MAX(CAST(NULLIF(version, 'openalex') AS INTEGER)), 'openalex') AS version
-                FROM paper_embeddings WHERE representation = ? AND paper_id != ? GROUP BY paper_id
+                FROM paper_embeddings WHERE representation = ? AND paper_id != ? AND version != ? GROUP BY paper_id
             )
             SELECT p.paper_id, p.version, p.title, p.embedding FROM latest AS l
             JOIN paper_embeddings AS p ON p.representation = ? AND p.paper_id = l.paper_id AND p.version = l.version
             ORDER BY p.paper_id
-        """, (REPRESENTATION, paper_id, REPRESENTATION))
+        """, (REPRESENTATION, paper_id, INBOX_SNAPSHOT, REPRESENTATION))
         scored = ((math.fsum(a * b for a, b in zip(vector, VECTOR.unpack(blob))), candidate_id, ver, title)
                   for candidate_id, ver, title, blob in candidates)
         neighbors = nlargest(limit, scored, key=lambda item: item[0])

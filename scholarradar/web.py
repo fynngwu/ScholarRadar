@@ -12,8 +12,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from scholarradar.automation import claim_job, configured_root, execute_job, index_for_preferences, pipeline_status
+from scholarradar.automation import claim_job, configured_root, execute_job, pipeline_status
 from scholarradar.catalog import compatible_day, find_papers, list_days, search_papers, sync_catalog
+from scholarradar.embeddings import index_for_preferences
 from scholarradar.pipeline import read_day
 from scholarradar.preferences import DEFAULT_USER, read_feedback, recommend, set_feedback, train_preferences
 from scholarradar.settings import read_settings, save_settings

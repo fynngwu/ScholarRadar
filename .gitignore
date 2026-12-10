@@ -8,5 +8,6 @@ __pycache__/
 /data/
 /models/
 /cache/
+/.playwright-cli/
 /frontend/dist/
 /frontend/node_modules/
