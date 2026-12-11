@@ -1,13 +1,15 @@
 import json
+import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from urllib.error import URLError
 
+from scholarradar import knowledge_graph as graph
 from scholarradar.fulltext import FullTextUnavailable
 from scholarradar.knowledge import (
-    DEEP_SCHEMA, fulltext_results, get_idea, list_ideas, list_inspirations, read_deep, run_knowledge, synthesize_day,
+    DEEP_SCHEMA, fulltext_results, list_inspirations, prepare_store, read_deep, review_period, run_knowledge, synthesize_day,
 )
 
 
@@ -30,6 +32,23 @@ def fulltext(root, row):
             "pages": [{"page": 3, "text": QUOTE}]}
 
 
+def concept(key, name="单调界", english="Monotone Bound", **fields):
+    return {"key": key, "name": name, "english": english, "aliases": [], "group": "搜索", "level": 1,
+            "domains": ["组合优化"], "definition": "按单调关系限制搜索的界。", "problem": "限制扩展。",
+            "conditions": [], "limitations": [], **fields}
+
+
+def application(ideas, refs, domains=None):
+    return {"ideas": ideas, "evidence": refs, "domains": domains or ["组合优化"],
+            "problem": "如何限制搜索？", "method": "构建单调界并检查后续节点。",
+            "conditions": ["界单调"], "effect": "", "effect_evidence": ""}
+
+
+def response(inputs, value, call_id):
+    return {"papers": [{"paper_id": item.paper_id, "call_id": call_id, "result": value} for item in inputs],
+            "attempts": [{"call_id": call_id, "errors": []}], "pending_paper_ids": []}
+
+
 class KnowledgeTests(unittest.TestCase):
     def test_skip_defers_checkpointed_deep_work_and_synthesis_until_restore(self):
         root = Path(self.enterContext(TemporaryDirectory()))
@@ -46,8 +65,8 @@ class KnowledgeTests(unittest.TestCase):
                 value = {"ideas": [{**idea("保留界"), "evidence": [{"page": 3, "quote": QUOTE}]}]}
             else:
                 payload = json.loads(inputs[0].abstract)
-                self.assertEqual(len(payload["candidates"]), 2)
-                value = {"edits": [], "inspirations": [], "discarded": []}
+                self.assertEqual(len(payload["readings"]), 2)
+                value = {"concepts": [], "applications": [], "relations": []}
             return {"papers": [{"paper_id": row.paper_id, "call_id": 1, "result": value} for row in inputs],
                     "attempts": [], "pending_paper_ids": []}
 
@@ -67,81 +86,109 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(synthesize_day(root, day)["status"], "completed")
             self.assertEqual(calls.call_count, 3)
 
-    def test_partial_day_retries_remaining_pdf_without_duplicate_ideas_and_merges_prior_evidence(self):
+    def test_partial_day_resumes_and_two_papers_share_one_short_concept(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
         left, right = paper("2612.11111", "左界"), paper("2612.11112", "右界")
         day = {"publication_date": "2026-12-09", "papers": [left, right]}
         calls = []
 
         def batch(inputs, database, *, result_schema, accept_result, **options):
             calls.append([row.paper_id for row in inputs])
-            outputs = []
-            for item in inputs:
-                if result_schema == DEEP_SCHEMA:
-                    row = idea(item.title)
-                    bad = {"ideas": [{**row, "evidence": [{"page": 2, "quote": QUOTE}]}]}
-                    self.assertFalse(accept_result(item, bad))
-                    value = {"ideas": [{**row, "evidence": [{"page": 3, "quote": QUOTE}]}]}
-                else:
-                    payload = json.loads(item.abstract)
-                    candidate_id, candidate = next(iter(payload["candidates"].items()))
-                    existing = payload["prior_ideas"]
-                    edit = {**idea(candidate["title"]), "key": "new-1", "prior_ids": [],
-                            "candidate_ids": [candidate_id], "related_keys": list(existing)}
-                    inspirations = []
-                    if payload["publication_date"] == "2026-12-10":
-                        kept = next(iter(existing))
-                        edit.update(key=kept, prior_ids=list(existing), related_keys=[])
-                    elif existing:
-                        inspirations = [{"title": "比较搜索界", "hypothesis": "组合界使扩展数下降 10%。",
-                                         "idea_keys": ["new-1", next(iter(existing))], "design": "固定随机种子。",
-                                         "baseline": "逐个使用两个界。", "metric": "扩展数。",
-                                         "falsification": "扩展数下降小于 10%。"}]
-                    value = {"edits": [edit], "discarded": [], "inspirations": inspirations}
-                self.assertTrue(accept_result(item, value))
-                outputs.append({"paper_id": item.paper_id, "call_id": len(calls), "result": value})
-            return {"papers": outputs, "attempts": [{"call_id": len(calls), "errors": []}], "pending_paper_ids": []}
+            item, = inputs
+            if result_schema == DEEP_SCHEMA:
+                # More than two candidate mechanisms survive the deep-reading schema.
+                self.assertNotIn("maxItems", DEEP_SCHEMA["properties"]["ideas"])
+                candidate = idea(item.title)
+                bad = {"ideas": [{**candidate, "evidence": [{"page": 2, "quote": QUOTE}]}]}
+                self.assertFalse(accept_result(item, bad))
+                value = {"ideas": [{**candidate, "evidence": [{"page": 3, "quote": QUOTE}]} for _ in range(3)]}
+            else:
+                payload = json.loads(item.abstract)
+                self.assertEqual(len(payload["readings"]), 3)
+                evidence, = payload["evidence"]
+                created = [concept("new-1")] if not payload["existing"] else []
+                node_id = "new-1" if created else next(iter(payload["existing"]))
+                value = {"concepts": created, "applications": [application(
+                    [node_id], [evidence], ["算法"] if created else ["系统"])], "relations": []}
+                self.assertFalse(accept_result(item, {**value, "applications": [application([node_id], ["fake"])]}))
+                self.assertFalse(accept_result(item, {**value, "applications": [
+                    {**application([node_id], [evidence]), "effect": "未经核验的加速"}]}))
+            self.assertTrue(accept_result(item, value))
+            return response(inputs, value, len(calls))
 
         def temporary_outage(root, row):
             if row == right:
                 raise URLError("temporary DNS failure")
             return fulltext(root, row)
 
-        with TemporaryDirectory() as directory, patch("scholarradar.knowledge.run_batch", side_effect=batch):
-            root = Path(directory)
+        with patch("scholarradar.knowledge.run_batch", side_effect=batch):
             with patch("scholarradar.knowledge.load_fulltext", side_effect=temporary_outage):
                 first = run_knowledge(root, day)
             self.assertEqual(first["status"], "partial")
             self.assertEqual(first["pending_paper_ids"], [right["paper_id"]])
-            self.assertEqual(len(list_ideas(root)), 1)
-
+            self.assertEqual(graph.catalog(root)["total"], 1)
             with patch("scholarradar.knowledge.load_fulltext", side_effect=fulltext):
                 second = run_knowledge(root, day)
                 self.assertEqual(second["status"], "completed")
-                self.assertEqual(second["ideas_added"], 2)
+                self.assertEqual(second["ideas_added"], 1)
                 self.assertEqual(second["deep_completed"], 2)
                 self.assertEqual(run_knowledge(root, day), second)
-                self.assertEqual(len(calls), 4)
-                self.assertEqual(calls[2], [right["paper_id"]])
-                self.assertEqual(len(list_ideas(root, "单调")), 2)
-                self.assertEqual(len(list_ideas(root, "monotone bound")), 2)
-                self.assertEqual(list_inspirations(root)[0]["metric"], "扩展数。")
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(calls[2], [right["paper_id"]])
+        shared, = graph.catalog(root, "单调")["ideas"]
+        self.assertEqual(shared, graph.catalog(root, "Monotone Bound")["ideas"][0])
+        self.assertEqual(set(shared["domains"]), {"系统", "算法", "组合优化"})
+        self.assertEqual(shared["paper_count"], 2)
+        self.assertFalse(graph.problem_sources(root, "不同品牌 GPU 混合部署的大模型推理吞吐量")["ideas"])
+        self.assertEqual(graph.problem_sources(root, "如何利用单调界？")["ideas"][0]["id"], shared["id"])
+        details = graph.detail(root, shared["id"])
+        self.assertEqual({row["paper_id"] for row in details["applications"]}, {left["paper_id"], right["paper_id"]})
+        self.assertTrue(all(row["evidence"][0]["page"] == 3 for row in details["applications"]))
 
-                third = run_knowledge(root, {"publication_date": "2026-12-10", "papers": [
-                    paper("2612.11113", "双界"),
-                ]})
-            self.assertEqual(third["ideas_superseded"], 1)
-            self.assertEqual(third["ideas_updated"], 1)
-            surviving, = list_ideas(root)
-            evidence = get_idea(root, surviving["id"])["evidence"]
-            self.assertEqual({row["paper_id"] for row in evidence}, {"2612.11111", "2612.11112", "2612.11113"})
-            self.assertTrue(all(row["page"] == 3 and row["quote"] == QUOTE for row in evidence))
-            self.assertEqual(list_inspirations(root)[0]["idea_ids"], [surviving["id"]])
+    def test_review_merges_preserving_evidence_relationships_alias_and_old_id(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        proof = {"paper_id": "2612.11111", "version": "1", "pdf_sha256": "test", "page": 3, "quote": QUOTE,
+                 "url": "", "title": "Archive paper", "publication_date": "2026-12-09"}
+        with sqlite3.connect(graph.database(root)) as store:
+            prepare_store(store)
+            graph.absorb(store, {"concepts": [concept("new-1"), concept("new-2", "单调上界", "Monotone Upper Bound"),
+                                             concept("new-3", "剪枝", "Pruning")],
+                                 "applications": [application(["new-2"], ["E"])],
+                                 "relations": [{"source": "new-3", "target": "new-2", "relation": "depends_on"}]},
+                         {"E": proof})
+            nodes = {item["name"]: ref for ref, item in graph.active_concepts(store).items()}
+            graph.record_inspirations(store, [{"title": "比较界", "hypothesis": "缩小查询范围", "design": "固定数据",
+                                              "baseline": "完整搜索", "metric": "访问数", "falsification": "访问数不降",
+                                              "idea_keys": [nodes["单调上界"]]}], {}, "2026-12-09")
+
+        def batch(inputs, database, *, accept_result, **options):
+            plan = {"concepts": [], "edits": [], "merges": [{"source": nodes["单调上界"], "target": nodes["单调界"]}],
+                    "relations": [], "inspirations": []}
+            self.assertTrue(accept_result(inputs[0], plan))
+            self.assertFalse(accept_result(inputs[0], {**plan, "relations": [{
+                "source": nodes["单调界"], "target": nodes["剪枝"], "relation": "depends_on",
+            }]}))
+            return response(inputs, plan, 1)
+
+        with patch("scholarradar.knowledge.run_batch", side_effect=batch) as run:
+            self.assertTrue(review_period(root, "weekly", "2026-12-06")["noop"])
+            run.assert_not_called()
+            result = review_period(root, "weekly", "2026-12-13")
+            self.assertEqual(result["ideas_superseded"], 1)
+            self.assertTrue(review_period(root, "weekly", "2026-12-13")["noop"])
+            run.assert_called_once()
+        detail = graph.detail(root, nodes["单调界"])
+        self.assertEqual(detail["applications"][0]["evidence"][0]["quote"], QUOTE)
+        self.assertEqual(detail["links"][0]["idea"]["name"], "剪枝")
+        self.assertIn("单调上界", detail["aliases"])
+        self.assertEqual(graph.detail(root, nodes["单调上界"])["successors"][0]["id"], nodes["单调界"])
+        self.assertEqual(list_inspirations(root)[0]["idea_ids"], [nodes["单调界"]])
 
     def test_archive_without_knowledge_is_empty(self):
         with TemporaryDirectory() as directory:
-            self.assertEqual(list_ideas(directory), [])
+            self.assertEqual(graph.catalog(directory)["ideas"], [])
             self.assertEqual(list_inspirations(directory), [])
-            self.assertIsNone(get_idea(directory, "missing"))
+            self.assertIsNone(graph.detail(directory, "missing"))
 
     def test_terminal_pdf_replaced_without_spending_an_extra_model_seat(self):
         first = paper("2612.11120", "第一篇")

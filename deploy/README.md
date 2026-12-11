@@ -88,3 +88,17 @@ export HF_HUB_CACHE="${HF_HUB_CACHE:-$PWD/models/huggingface}"
 ```bash
 systemctl --user disable --now scholarradar-web.service
 ```
+
+## 科研思想图谱切换
+
+对旧归档先在独立目录准备并验收：
+
+```bash
+python -m scholarradar.knowledge_migration prepare --root data/archive --stage data/migrations/t22-stage
+```
+
+`prepare` 备份旧知识库、保留精读和假设，并复用已有读缓存。可用 `--evidence` 补充经本地 PDF 指纹与页码核验的引句，用 `--vocabulary` 提供本批已复核的中英文规范名。两个选项均接收 JSON 文件。必要时用新的隔离目录对照迁移结果。
+
+暂停使用旧版代码的站点和写入任务后，以相同的 `--root` 和 `--stage` 执行 `activate`，再启动新版服务。命令会检查源库自备份以来是否变化，并原子替换数据库。回退时暂停新版服务，执行 `rollback`，再启动与旧库配套的版本。回滚同时在暂存目录保留切换后 V2 的独立恢复副本。
+
+周一和每月 1 日按设置中的北京时间排队，沿用日任务的锁和调度轮询。流水线按钮或 CLI 的 `--stage knowledge_weekly`、`--stage knowledge_monthly` 可手动运行。没有新输入时无需调用模型。

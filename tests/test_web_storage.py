@@ -85,3 +85,34 @@ class WorkerTests(unittest.TestCase):
             train.assert_not_called()
             self.assertEqual(result["status"], "completed")
             self.assertEqual(result["summary"]["preferences"], {"dimensions": 256, "status": "reused"})
+
+
+class GraphProjectionTests(unittest.TestCase):
+    def test_tree_keeps_multiple_parents_and_application_shares_concept_id(self):
+        import sqlite3
+        from scholarradar import knowledge_graph as graph
+        from scholarradar.knowledge import prepare_store
+        from test_knowledge import application, concept
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            proof = {"paper_id": "2612.11111", "version": "1", "pdf_sha256": "hash", "page": 3,
+                     "quote": "A source passage applies both abstract ideas.", "title": "Paper", "url": "",
+                     "publication_date": "2026-12-09"}
+            with sqlite3.connect(graph.database(root)) as store:
+                prepare_store(store)
+                graph.absorb(store, {"concepts": [concept("new-1"), concept("new-2", "剪枝", "Pruning"),
+                                                 concept("new-3", "上界", "Upper Bound")],
+                                     "applications": [application(["new-1", "new-2"], ["E"])],
+                                     "relations": [
+                                         {"source": "new-1", "target": "new-2", "relation": "is_a"},
+                                         {"source": "new-1", "target": "new-3", "relation": "is_a"},
+                                     ]}, {"E": proof})
+            node, = graph.catalog(root, "单调界")["ideas"]
+            source = node["id"]
+            tree = graph.tree(root, "组合优化")
+            self.assertEqual(len([edge for edge in tree["relations"] if edge[0] == source]), 2)
+            details = graph.detail(root, source)
+            app, = details["applications"]
+            self.assertIn(source, graph.application(root, app["id"])["idea_ids"])
+            self.assertIn((source, app["id"], "applied_in"), graph.neighborhood(root, source)["relations"])

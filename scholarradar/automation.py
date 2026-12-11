@@ -1,7 +1,7 @@
 """Run or resume the daily ScholarRadar pipeline from any scheduler."""
 
 import argparse
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 import json
 import logging
 import os
@@ -22,7 +22,7 @@ from scholarradar.settings import active_config
 
 LOGGER = logging.getLogger(__name__)
 STATE = "pipeline-status.json"
-STAGES = ("auto", "collect", "recommend", "rough", "deep", "report", "synthesize")
+STAGES = ("auto", "collect", "recommend", "rough", "deep", "report", "synthesize", "knowledge_weekly", "knowledge_monthly")
 
 
 def configured_root():
@@ -75,11 +75,17 @@ def claim_job(root, publication_date, *, request=None, resume=False):
 
 
 def _run_stage(root, request, progress, options, deep_limit):
-    from scholarradar.knowledge import read_deep, synthesize_day
+    from scholarradar.knowledge import read_deep, review_period, synthesize_day
     from scholarradar.reading import run_selected, synthesize_selected
 
     stage = request["stage"]
     release = options["publication_date"]
+    if stage in {"knowledge_weekly", "knowledge_monthly"}:
+        period = request.get("period") or release or datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+        request["period"] = period
+        progress(stage)
+        result = review_period(root, stage.removeprefix("knowledge_"), period)
+        return stage, None, {"knowledge_review": result}, result["status"] == "partial"
     keys = [(item["paper_id"], item["version"]) for item in request.get("papers", [])]
     if keys and stage in {"rough", "deep"}:
         result = run_selected(root, stage, keys, request.get("include_ideas"), progress)

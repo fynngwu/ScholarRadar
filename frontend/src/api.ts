@@ -91,19 +91,57 @@ export interface Evidence {
 
 export interface Idea {
   id: string
+  name: string
+  english: string
+  group: string
+  level: number
+  domains: string[]
+  paper_count: number
+}
+
+export type IdeaRelation = 'is_a' | 'composed_of' | 'depends_on' | 'derived_from' | 'complements' | 'applied_in'
+export interface Application {
+  id: string
+  paper_id: string
+  version: string
   title: string
-  summary: string
-  principle?: string
-  category?: string
-  aliases?: string[]
-  conditions?: string | string[]
-  complexity?: string | string[]
-  limitations?: string | string[]
-  importance?: number
-  evidence?: Evidence[]
-  evidence_count?: number
-  related_idea_ids?: string[]
-  updated_on?: string
+  url?: string
+  problem: string
+  method: string
+  conditions: string[]
+  effect: string
+  effect_evidence_id: string | null
+  ideas?: Pick<Idea, 'id' | 'name'>[]
+  evidence: (Evidence & { id: string })[]
+  idea_ids: string[]
+}
+
+export interface IdeaDetail extends Idea {
+  definition: string
+  problem: string
+  aliases: string[]
+  conditions: string[]
+  limitations: string[]
+  links: { idea: Idea; relation: IdeaRelation; outgoing: boolean }[]
+  applications: Application[]
+  applications_total: number
+}
+
+export interface IdeaCatalog {
+  ideas: Idea[]
+  domains: string[]
+  total: number
+}
+
+export interface Neighborhood {
+  ideas: Pick<Idea, 'id' | 'name' | 'level'>[]
+  relations: [string, string, IdeaRelation][]
+}
+
+export interface ProblemResult {
+  status: 'completed' | 'pending' | 'insufficient'
+  evidence: { ideas: Pick<IdeaDetail, 'id' | 'name' | 'definition'>[]; applications: Application[] }
+  hypotheses: { idea_ids: string[]; application_ids: string[]; suggestion: string; experiment: string }[]
 }
 
 export interface Inspiration {
@@ -111,6 +149,7 @@ export interface Inspiration {
   title: string
   hypothesis: string
   idea_ids: string[]
+  ideas: Pick<Idea, 'id' | 'name'>[]
   design: string | string[]
   baseline: string | string[]
   metric: string | string[]
@@ -144,6 +183,7 @@ export interface Pipeline {
   summary?: {
     chosen?: number
     completed?: number
+    knowledge_review?: { period: string; noop?: boolean; ideas_added?: number; ideas_superseded?: number; inspirations_added?: number }
     warnings?: string[]
     usage?: { sessions: number; input_tokens?: number; cached_input_tokens?: number; output_tokens?: number }
   }

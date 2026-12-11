@@ -21,7 +21,7 @@ from scholarradar.fulltext import MAX_PDF_BYTES
 from scholarradar.pipeline import read_day
 from scholarradar.preferences import DEFAULT_USER, read_feedback, recommend, set_feedback, set_feedback_batch, train_preferences
 from scholarradar.settings import read_settings, save_settings
-from scholarradar import reading, scheduler
+from scholarradar import knowledge_graph as graph, reading, scheduler
 
 
 LOGGER = logging.getLogger(__name__)
@@ -61,9 +61,16 @@ class BatchFeedback(StrictInput):
     vote: Annotated[int, Field(strict=True, ge=-1, le=1)]
 
 
+RelationType = Literal["is_a", "composed_of", "depends_on", "derived_from", "complements", "applied_in"]
+
+
+class KnowledgeProblem(StrictInput):
+    question: Annotated[str, Field(min_length=2, max_length=800, pattern=r".*\S.*")]
+
+
 class PipelineRequest(StrictInput):
     date: CalendarDate | None = None
-    stage: Literal["auto", "collect", "recommend", "rough", "deep", "report", "synthesize"] = "auto"
+    stage: Literal["auto", "collect", "recommend", "rough", "deep", "report", "synthesize", "knowledge_weekly", "knowledge_monthly"] = "auto"
     papers: list[PaperRef] = Field(default_factory=list)
     include_ideas: bool | None = None
     resume: bool = False
@@ -207,16 +214,42 @@ def create_app(root=None, frontend=None):
         return {"status": "fallback", "papers": with_votes(reading.choices(root, candidates))}
 
     @service.get("/api/knowledge")
-    def knowledge(q: Annotated[str, Query(max_length=300)] = ""):
-        from scholarradar.knowledge import list_ideas
+    def knowledge(q: Annotated[str, Query(max_length=300)] = "",
+                  domain: Annotated[str, Query(max_length=80)] = "",
+                  level: Annotated[int | None, Query(ge=0, le=2)] = None,
+                  offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=200)] = 100):
+        return graph.catalog(root, q, domain, level, offset, limit)
 
-        return {"ideas": list_ideas(root, query=q)}
+    @service.get("/api/knowledge/tree")
+    def idea_tree(domain: Annotated[str, Query(max_length=80)] = ""):
+        return graph.tree(root, domain)
+
+    @service.get("/api/knowledge/applications/{application_id}")
+    def idea_application(application_id: str):
+        result = graph.application(root, application_id)
+        if result is None:
+            raise HTTPException(404, "该论文应用不存在")
+        return result
+
+    @service.post("/api/knowledge/problem")
+    def knowledge_problem(body: KnowledgeProblem):
+        from scholarradar.knowledge import investigate
+
+        try:
+            return investigate(root, body.question.strip())
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+
+    @service.get("/api/knowledge/{idea_id}/graph")
+    def idea_graph(idea_id: str, relation: Annotated[list[RelationType] | None, Query()] = None):
+        result = graph.neighborhood(root, idea_id, relation or ())
+        if result is None:
+            raise HTTPException(404, "该研究思想不存在")
+        return result
 
     @service.get("/api/knowledge/{idea_id}")
-    def idea(idea_id: str):
-        from scholarradar.knowledge import get_idea
-
-        result = get_idea(root, idea_id)
+    def idea(idea_id: str, offset: Annotated[int, Query(ge=0)] = 0):
+        result = graph.detail(root, idea_id, offset)
         if result is None:
             raise HTTPException(404, "该研究思想不存在")
         return result

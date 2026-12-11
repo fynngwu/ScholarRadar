@@ -204,7 +204,6 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px soli
 .recommendation-note p { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .entry-meta time { font-size: 11px; color: var(--muted); margin-left: auto; }
 .idea-card.surface { padding-bottom: 17px; }
-.selected-idea.surface { border-color: var(--accent); }
 .evidence figcaption { font-size: 11px; color: var(--muted); line-height: 1.6; }
 .idea-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: 10px; color: var(--muted); font-size: 12px; }
 .idea-links a { color: var(--link); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; }
@@ -285,4 +284,81 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px soli
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+.knowledge-tabs { display: flex; flex-wrap: wrap; gap: 7px; padding-bottom: 15px; border-bottom: 1px solid var(--border); }
+.knowledge-tabs a { padding: 8px 13px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 670; text-decoration: none; }
+.knowledge-tabs a[aria-current], .knowledge-tabs a:hover { color: var(--link); background: var(--accent-soft); }
+.knowledge-tabs + .stack { margin-top: 16px; }
+.knowledge-filter { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 12px; margin: 16px 0 22px; }
+.knowledge-filter .input-icon { min-width: min(100%, 255px); }
+.knowledge-filter .control, .knowledge-network .control { min-width: 115px; }
+.knowledge-layout { display: grid; gap: 22px; min-width: 0; }
+.knowledge-layout.with-detail { grid-template-columns: minmax(0, 1fr) minmax(310px, 390px); align-items: start; }
+.knowledge-browse { min-width: 0; }
+.periodic-table { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 15px; align-items: start; }
+.periodic-group, .knowledge-tree > section { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.periodic-group h2, .knowledge-tree h2 { color: var(--muted); font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+.periodic-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 83px), 1fr)); gap: 6px; }
+.periodic-cell {
+  --cell-color: var(--accent);
+  min-height: 71px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  padding: 7px 6px; border: 1px solid color-mix(in oklab, var(--cell-color) 40%, var(--border));
+  background: color-mix(in oklab, var(--cell-color) 12%, var(--surface));
+  border-radius: 7px; text-decoration: none; text-align: center;
+}
+.periodic-cell.level-0 { --cell-color: var(--success); }
+.periodic-cell.level-2 { --cell-color: var(--purple); }
+.periodic-cell strong { font-size: 14px; line-height: 1.22; font-weight: 730; overflow-wrap: anywhere; }
+.periodic-cell small { color: var(--muted); font-size: 10px; }
+.periodic-cell:hover, .periodic-cell.current-idea { border-color: var(--cell-color); background: color-mix(in oklab, var(--cell-color) 22%, var(--surface)); }
+.knowledge-details.surface { padding: 15px; min-width: 0; overflow-wrap: anywhere; }
+.knowledge-details h2 { font-size: 15px; font-weight: 710; }
+.knowledge-detail-heading, .idea-heading { display: flex; gap: 9px; align-items: center; margin-bottom: 12px; }
+.knowledge-detail-heading { justify-content: space-between; }
+.knowledge-detail-heading a { color: var(--link); font-size: 12px; }
+.idea-heading { flex-wrap: wrap; }
+.idea-heading h3 { font-size: 23px; font-weight: 740; }
+.idea-heading span { color: var(--muted); font-size: 12px; }
+.knowledge-details dl { display: grid; gap: 8px; margin-block: 10px 13px; }
+.knowledge-relationships { display: grid; gap: 6px; margin-top: 10px; }
+.knowledge-relationships a { color: var(--link); font-size: 12px; }
+.knowledge-relationships span { display: inline-block; min-width: 65px; margin-right: 8px; color: var(--muted); }
+.knowledge-app-heading { margin-top: 16px; font-size: 14px; font-weight: 710; }
+.knowledge-app-heading span { color: var(--muted); margin-left: 4px; }
+.knowledge-application { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+.knowledge-application h4 { font-size: 13px; font-weight: 665; }
+.knowledge-application > p { font-size: 12px; }
+.knowledge-application summary { cursor: pointer; color: var(--link); font-size: 12px; }
+.knowledge-application figure { margin-top: 7px; }
+.knowledge-details textarea { padding: 9px; color: var(--foreground); background: var(--field-background); border: 1px solid var(--border); border-radius: 7px; resize: vertical; }
+.knowledge-tree { display: grid; gap: 10px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.knowledge-tree ul { padding-left: 15px; }
+.knowledge-tree ul ul { margin-left: 2px; border-left: 1px solid var(--border); }
+.knowledge-tree li { font-size: 13px; line-height: 1.7; }
+.knowledge-tree a:hover { color: var(--link); }
+.knowledge-tree summary { cursor: pointer; }
+.knowledge-network { display: grid; gap: 8px; }
+.knowledge-network .control { justify-self: start; }
+.local-graph { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.local-graph svg { width: 100%; display: block; cursor: grab; touch-action: none; }
+.local-graph svg.dragging { cursor: grabbing; }
+.graph-tools { position: absolute; z-index: 1; top: 7px; right: 7px; display: flex; gap: 4px; }
+.graph-tools .button { min-height: 29px; padding: 0 7px; }
+.graph-edge line { stroke: var(--muted); stroke-width: 1; opacity: .66; }
+.graph-edge text, .graph-node text { text-anchor: middle; pointer-events: none; }
+.graph-edge text { fill: var(--muted); font-size: 9px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.graph-node { cursor: pointer; }
+.graph-node rect { fill: var(--surface-secondary); stroke: var(--border); }
+.graph-node text { fill: var(--foreground); font-size: 11px; font-weight: 650; }
+.graph-node:hover rect, .graph-node:focus rect, .graph-center rect { stroke: var(--accent); }
+.graph-application rect { stroke: var(--purple); stroke-dasharray: 3; }
+
+@media (max-width: 980px) {
+  .knowledge-layout.with-detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 540px) {
+  .knowledge-tabs { gap: 3px; }
+  .knowledge-tabs a { font-size: 12px; padding-inline: 7px; }
+  .knowledge-filter .control { min-width: 98px; }
 }

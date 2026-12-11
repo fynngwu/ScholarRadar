@@ -4,27 +4,21 @@ from collections import Counter, deque
 from contextlib import closing, contextmanager
 from datetime import date
 from functools import partial
-from hashlib import sha256
 import json
 from pathlib import Path
-import re
 import sqlite3
 from urllib.error import HTTPError, URLError
 
 from scholarradar.batch import DEFAULT_TIMEOUT, STOP_ERRORS, Paper, read_attempts, run_batch
 from scholarradar.fulltext import FullTextUnavailable, load_fulltext
 from scholarradar.metadata import ID
+from scholarradar import knowledge_graph as graph
+from scholarradar.knowledge_graph import database as _database, dump as _json, key as _key
 
 
 MAX_DEEP_READS = 3
 MAX_FALLBACK_PDFS = 2
 MAX_EVIDENCE_FAILURES = 2
-MAX_RELATED_IDEAS = 12
-SUMMARY_EVIDENCE = 8
-WORD = re.compile(r"[^\W_]+", re.UNICODE)
-NEW_KEY = re.compile(r"new-[1-9][0-9]?\Z")
-IDEA_ORDER = "json_extract(payload, '$.importance') DESC, json_extract(payload, '$.updated_on') DESC, id"
-
 SCHEMA = """
 BEGIN;
 CREATE TABLE IF NOT EXISTS knowledge_runs (
@@ -39,36 +33,21 @@ CREATE TABLE IF NOT EXISTS deep_readings (
     result TEXT,
     PRIMARY KEY (publication_date, paper_id)
 );
-CREATE TABLE IF NOT EXISTS ideas (
-    id TEXT PRIMARY KEY,
-    active INTEGER NOT NULL DEFAULT 1,
-    payload TEXT NOT NULL,
-    successors TEXT NOT NULL DEFAULT '[]'
-);
-CREATE TABLE IF NOT EXISTS idea_evidence (
-    idea_id TEXT NOT NULL REFERENCES ideas(id),
-    evidence_id TEXT NOT NULL,
-    payload TEXT NOT NULL,
-    PRIMARY KEY (idea_id, evidence_id)
-);
-CREATE TABLE IF NOT EXISTS idea_revisions (
-    revision INTEGER PRIMARY KEY,
-    idea_id TEXT NOT NULL REFERENCES ideas(id),
-    publication_date TEXT NOT NULL,
-    previous TEXT NOT NULL,
-    successors TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS inspirations (
     id TEXT PRIMARY KEY,
     title_key TEXT UNIQUE NOT NULL,
     hypothesis_key TEXT UNIQUE NOT NULL,
     payload TEXT NOT NULL
 );
-CREATE VIRTUAL TABLE IF NOT EXISTS ideas_fts USING fts5(
-    idea_id UNINDEXED, title, text, tokenize='unicode61 remove_diacritics 2'
-);
 COMMIT;
 """
+
+
+def prepare_store(store, *, migrating=False):
+    if not migrating and store.execute("SELECT 1 FROM sqlite_master WHERE name='ideas'").fetchone():
+        raise ValueError("旧知识库需要先执行 T22 迁移")
+    store.execute("PRAGMA foreign_keys=ON")
+    store.executescript(SCHEMA + graph.GRAPH_SCHEMA)
 
 
 def _text(maximum=400, minimum=1):
@@ -83,64 +62,92 @@ def _object(**fields):
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
 
-IDEA_FIELDS = dict(
+DEEP_FIELDS = dict(
     title=_text(100), summary=_text(400), principle=_text(650), category=_text(90),
     aliases=_array(_text(100), 8), conditions=_array(_text(170), 4),
     complexity=_text(280, 0), limitations=_array(_text(170), 4),
     importance={"type": "integer", "minimum": 1, "maximum": 5},
 )
-DEEP_SCHEMA = _object(ideas=_array(_object(
-    **IDEA_FIELDS, evidence=_array(_object(page={"type": "integer", "minimum": 1}, quote=_text(210, 20)), 1, 1),
-), 2))
-SYNTHESIS_SCHEMA = _object(
-    edits=_array(_object(**IDEA_FIELDS, key=_text(24), prior_ids=_array(_text(24), MAX_RELATED_IDEAS),
-                         candidate_ids=_array(_text(24), 2 * MAX_DEEP_READS), related_keys=_array(_text(24), 8)), 10),
-    discarded=_array(_object(candidate_id=_text(24), reason=_text(160)), 2 * MAX_DEEP_READS),
-    inspirations=_array(_object(title=_text(110), hypothesis=_text(360), idea_keys=_array(_text(24), 4, 2),
-                                design=_text(460), baseline=_text(200), metric=_text(150),
-                                falsification=_text(260)), 2),
+QUOTE_SCHEMA = _object(page={"type": "integer", "minimum": 1}, quote=_text(210, 20))
+DEEP_SCHEMA = _object(ideas={"type": "array", "items": _object(
+    **DEEP_FIELDS, evidence=_array(QUOTE_SCHEMA, 4, 1),
+)})
+CONCEPT_FIELDS = dict(
+    name=_text(12, 2), english=_text(80), aliases=_array(_text(64), 12),
+    group=_text(24), level={"type": "integer", "minimum": 0, "maximum": 2},
+    domains=_array(_text(28), 8, 1), definition=_text(145), problem=_text(150),
+    conditions=_array(_text(120), 4), limitations=_array(_text(120), 4),
 )
+REF = _text(48)
+RELATION = _object(source=REF, target=REF, relation={"enum": list(graph.RELATIONS)})
+INSPIRATION = _object(title=_text(110), hypothesis=_text(360), idea_keys=_array(REF, 6, 1),
+                      design=_text(460), baseline=_text(200), metric=_text(150), falsification=_text(260))
+DAILY_SCHEMA = _object(
+    concepts=_array(_object(key=REF, **CONCEPT_FIELDS), 40),
+    applications=_array(_object(ideas=_array(REF, 20, 1), evidence=_array(REF, 20, 1), domains=_array(_text(28), 6, 1),
+                                problem=_text(220), method=_text(560), conditions=_array(_text(135), 6),
+                                effect=_text(240, 0), effect_evidence=_text(48, 0)), 40),
+    relations=_array(RELATION, 65),
+)
+MAINTENANCE_SCHEMA = _object(
+    concepts=_array(_object(key=REF, **CONCEPT_FIELDS), 8),
+    edits=_array(_object(key=REF, **CONCEPT_FIELDS), 24),
+    merges=_array(_object(source=REF, target=REF), 24),
+    relations=_array(RELATION, 40),
+    inspirations=_array(INSPIRATION, 3),
+)
+PROBLEM_SCHEMA = _object(hypotheses=_array(_object(
+    idea_ids=_array(REF, 8, 1), application_ids=_array(REF, 8),
+    suggestion=_text(460), experiment=_text(420),
+), 3))
 
-DEEP_TASK = """Read the page-addressed PDF text in `method_text`. Extract at most two independently reusable
-mathematical ideas, algorithmic mechanisms, data structures or computing techniques. Prioritize a precise operation
-and invariant, bound or performance mechanism over broad application claims. Describe the principle, applicable
-conditions, complexity or speed gain when supported, and limitations. Use an empty complexity when undocumented.
-Use category as a concise hierarchy such as 组合优化 / 局部搜索. Rank importance from 1 (narrow) to 5 (broad or foundational).
-Write prose in Simplified Chinese. Keep established names and genuine cross-field aliases in their original forms.
-For each idea, copy one contiguous phrase of 8 to 22 words directly from a numbered PDF body's page. Preserve case
-and punctuation and prefer ordinary prose without mathematical typesetting or hyphenation. Use a statement that
-supports the specific mechanism. Return ideas=[] when the body text does not support a transferable idea."""
+DEEP_TASK = """Read numbered PDF passages. Find concrete mechanisms, operations and combinations that actually
+drive the paper's methods. There is no per-paper idea quota: return as many distinct well-supported mechanisms
+as needed or zero. Describe the specific application, any reported effects and their conditions/limitations.
+Keep verified effects local to the experiment and leave complexity empty if undocumented. If reporting an effect,
+provide a separate exact supporting quote. For each item use short, contiguous quotes from numbered body
+pages with case and punctuation preserved. Prose is Simplified Chinese. Do not claim unverified outcomes."""
 
-SYNTHESIS_TASK = """The input is a dated collection of verified research evidence and a shortlist from an existing
-mathematical idea database. Consolidate around reusable mechanisms. Prefer retaining the existing idea ID for
-synonyms, corrections and evidence additions. Abstract the shared principle, place it in a meaningful category
-hierarchy, split an overbroad idea only when the components have distinct mechanisms, and combine genuinely
-equivalent ideas. Keep descriptions compact and prioritize broadly useful ideas. Do not generalize empirical
-speedups to asymptotic improvements or transfer a guarantee beyond its conditions. Keep mathematical details,
-complexity, limitations and cross-domain aliases if the supporting evidence justifies them. Write in Simplified Chinese
-and retain original mathematical names. Importance ranges from 1 (narrow) to 5 (broad or foundational).
-For each edit choose an existing ID or new-1, new-2, etc. `prior_ids` lists the existing ideas whose evidence
-belongs to the resulting mechanism, including its own ID when updating. An existing ID listed in prior_ids without
-its own edit will be superseded, so do this only in a true merge or split. `candidate_ids` is the list of new evidence
-supporting this edit. Each candidate must appear in at least one edit or exactly one discarded item with a reason.
-Do not rewrite supplied evidence or invent IDs. Keep distinct mechanisms separate and use related_keys to link their
-known IDs when the link would help a researcher navigate. Add at most two genuinely different, falsifiable transfer
-or combination hypotheses, each built from at least two active idea keys. Specify the target problem and measurable
-prediction, proposed controlled experiment, meaningful baseline, metric, and concrete outcome that would falsify
-the prediction. Omit inspirations if the links are superficial, prior hypotheses already cover them, or an experiment
-cannot distinguish success from failure. The proposals are hypotheses, not established findings."""
+DAILY_TASK = """Build a periodic table of reusable research ideas using the supplied verified reading extracts.
+Separate foundations/standard methods from paper-specific applications. Prefer reuse by ID across domains.
+Before proposing an ID, test independence, transfer, irreducibility against all known names, and atomicity.
+If the name includes the source paper's object, context, mechanism combination or measured outcome, put those
+details in the application. For example, the same Attention mechanism scores route candidates and
+interacting population members. Both use 注意力; a standard 指针网络 is a separately reusable compound. Name it with an established Chinese term, generally 2–6 Chinese characters; longer standard terms
+are allowed. Give a canonical English name and genuine alternate names. Use the identical name and ID across
+papers. Avoid method titles, descriptive sentences, speculative mechanisms, generic domain labels and loosely
+similar names for different meanings. A recognized compound method with a distinct role may be retained;
+link it to constituents with composed_of. L0/L1/L2 are flexible display hints, not limits on links or classification.
+Use short recurring mechanism groups such as 表示, 分解, 近似, 搜索, 复用, 反馈 and 并行 when suitable.
+Use the five relation types: is_a child→parent, composed_of compound→constituent, depends_on method→prerequisite,
+derived_from variant→base, complements symmetric. A prerequisite must be explicitly present in the source
+concept's definition or conditions. A method's specific implementation on a graph does not make its general
+mathematical mechanism depend on graph representation. Keep implementation details in applications. New keys are new-1, new-2, etc.
+For each application, use only verified IDs from evidence, one paper/version per application. Cite the principal
+mechanism passage first. Record problem, concrete method, domains and conditions. Cite the evidence ID directly
+supporting the specific measured effect; otherwise leave effect and effect_evidence empty. Evidence proving that
+a technique was used does not itself prove a performance claim. Do not write hypotheses. A paper may add zero
+concepts or applications. All prose is Simplified Chinese, except canonical English names and foreign synonyms.
+Each newly added concept needs a direct application or a meaningful link to one. Prefer fewer concepts with
+stronger explanatory value. No taxonomy-only filler."""
 
-
-def _json(value):
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-
-
-def _key(prefix, value):
-    return f"{prefix}{sha256(_json(value).encode()).hexdigest()[:16]}"
-
-
-def _database(root):
-    return Path(root) / "knowledge.sqlite3"
+MAINTENANCE_TASK = """Maintain the same periodic table of short canonical reusable ideas. Use only supplied IDs
+for edits, merges and relations. Merge genuine synonyms or duplicates only, never erase different mechanisms.
+Preserve the canonical stable ID (prefer the concept with better paper coverage). Keep official names brief.
+For weekly work, tidy duplicates, names, classification and typed relations; inspirations must be empty.
+A typed dependency is a conceptual prerequisite, not a procedure that happened to be used in one application.
+The prerequisite's name must appear in the source concept's definition or conditions. Add complements only when
+you can identify operations that make each method useful in combination, not merely co-occurrence.
+For monthly work, distill a shared explanatory mechanism into existing concepts or typed relationships, and
+suggest cross-field hypotheses with a falsifiable experiment where evidence warrants it. Do not overwrite evidence.
+For monthly work, `concepts` may introduce a missing standard fundamental idea with distinct explanatory
+value. Connect each new idea via is_a or composed_of to existing evidence-backed concepts with at least two distinct
+papers between them. Weekly `concepts` must be empty. Use new-1, etc. for new keys. No changes is a valid outcome.
+All prose Simplified Chinese."""
+PROBLEM_TASK = """Given one research question and retrieved concepts and applications, suggest at most three
+plausible transfers, each with concrete conditions and a falsifiable experiment. Cite only supplied IDs.
+Label them as hypotheses in substance; do not restate guesses as established results. Never claim evidence
+for the target configuration if sources study a different problem. Empty is valid. Use Simplified Chinese."""
 
 
 @contextmanager
@@ -149,8 +156,8 @@ def _reader(root):
     if not path.is_file():
         yield None
         return
-    with closing(sqlite3.connect(path)) as store:
-        ready = store.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ideas'").fetchone()
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as store:
+        ready = store.execute("SELECT 1 FROM sqlite_master WHERE name='knowledge_runs'").fetchone()
         yield store if ready else None
 
 
@@ -307,161 +314,165 @@ def _deep_read(store, root, run_key, publication_date, papers, pending, reserves
     return paused
 
 
-def _fts_phrase(tokens, joiner):
-    return joiner.join(f'"{token}"' for token in tokens)
+def _collect_evidence(readings):
+    passages = {}
+    candidates = []
+    for row in readings:
+        refs = []
+        for evidence in row["evidence"]:
+            ref = graph.evidence_key(evidence)
+            passages.setdefault(ref, evidence)
+            refs.append(ref)
+        candidates.append({**row, "evidence": refs})
+    return candidates, passages
 
 
-def _related_ideas(store, candidates):
-    terms = dict.fromkeys(word.casefold() for candidate in candidates.values()
-                          for field in (candidate["title"], candidate["category"], *candidate["aliases"])
-                          for word in WORD.findall(field) if len(word) >= 3)
-    matched = []
-    if terms:
-        matched = store.execute("SELECT idea_id FROM ideas_fts WHERE ideas_fts MATCH ? ORDER BY rank, idea_id LIMIT ?",
-                                (_fts_phrase(list(terms)[:32], " OR "), MAX_RELATED_IDEAS - 3)).fetchall()
-    high_priority = store.execute(f"SELECT id FROM ideas WHERE active = 1 ORDER BY {IDEA_ORDER} LIMIT ?",
-                                  (MAX_RELATED_IDEAS,)).fetchall()
-    keys = list(dict.fromkeys(key for key, in (*matched, *high_priority)))[:MAX_RELATED_IDEAS]
-    result = {}
-    for key in keys:
-        idea = json.loads(store.execute("SELECT payload FROM ideas WHERE id = ?", (key,)).fetchone()[0])
-        idea["evidence"] = _read_evidence(store, key, limit=2)
-        result[key] = idea
-    return result
-
-
-def _valid_synthesis(result, candidates, prior):
-    edits = {edit["key"]: edit for edit in result["edits"]}
-    if len(edits) != len(result["edits"]):
-        return False
-    retired = set()
-    assigned = set()
-    prior_uses = Counter(key for edit in edits.values() for key in set(edit["prior_ids"]))
-    for key, edit in edits.items():
-        previous = set(edit["prior_ids"])
-        new = set(edit["candidate_ids"])
-        split_source = any(prior_uses[source] > 1 for source in previous)
-        if (not _has_text(edit, ("title", "summary", "principle", "category"))
-                or not previous <= prior.keys() or not new <= candidates.keys()
-                or (key in prior and key not in previous)
-                or (key not in prior and not NEW_KEY.fullmatch(key))
-                or (not new and len(previous) < 2 and not split_source)):
+def _valid_names(items, active, *, editing=False):
+    identities = {spelling: ref for ref, node in active.items() for spelling in graph.names(node)}
+    seen = set()
+    for item in items:
+        ref = item["key"]
+        if (ref in seen or (ref in active if not editing else ref not in active)
+                or (not editing and (not ref.startswith("new-") or not ref[4:].isdigit()))
+                or not graph.valid_concept(item)):
             return False
-        retired.update(previous - edits.keys())
-        assigned.update(new)
-    discarded = {item["candidate_id"] for item in result["discarded"]}
-    if (len(discarded) != len(result["discarded"]) or assigned & discarded
-            or assigned | discarded != candidates.keys()):
+        for spelling in graph.names(item):
+            if identities.setdefault(spelling, ref) != ref:
+                return False
+        seen.add(ref)
+    return True
+
+
+def _valid_edges(relations, allowed, previous, nodes):
+    edges = []
+    for item in relations:
+        source, target, kind = (item[key] for key in ("source", "target", "relation"))
+        if source == target or source not in allowed or target not in allowed:
+            return False
+        if kind == "depends_on":
+            scope = graph.norm(" ".join((nodes[source]["definition"], *nodes[source]["conditions"])))
+            if not any(name in scope if graph.HAN.search(name) else f" {name} " in f" {scope} "
+                       for name in graph.names(nodes[target])):
+                return False
+        edges.append(graph.edge_tuple(source, target, kind))
+    return len(edges) == len(set(edges)) and not graph.has_cycle([*previous, *edges])
+
+
+def _valid_daily(value, references, context, active, previous, *, complete=False, monthly_papers=None):
+    new = {item["key"] for item in value["concepts"]}
+    allowed = (context.keys() & active.keys()) | new
+    nodes = {**active, **{item["key"]: item for item in value["concepts"]}}
+    if not _valid_names(value["concepts"], active) or not _valid_edges(value["relations"], allowed, previous, nodes):
         return False
-    active = (prior.keys() | edits.keys()) - retired
-    if any(not set(edit["related_keys"]) <= active - {key} for key, edit in edits.items()):
+    if monthly_papers is not None:
+        if value["applications"]:
+            return False
+        for node in new:
+            linked = set()
+            for edge in value["relations"]:
+                pair = {edge["source"], edge["target"]}
+                if node in pair and edge["relation"] in {"is_a", "composed_of"}:
+                    for ref in pair - new:
+                        linked.update(monthly_papers.get(ref, []))
+            if len(linked) < 2:
+                return False
+        return True
+    anchors = set()
+    used = set()
+    used_ideas = set()
+    for app in value["applications"]:
+        cited = set(app["evidence"])
+        effect = app["effect_evidence"]
+        anchor = app["evidence"][0]
+        if (not set(app["ideas"]) <= allowed or not cited <= references.keys() or anchor in anchors
+                or len({(references[ref]["paper_id"], str(references[ref]["version"])) for ref in cited}) != 1
+                or bool(app["effect"].strip()) != bool(effect) or (effect and effect not in cited)
+                or not _has_text(app, ("problem", "method")) or not all(tag.strip() for tag in app["domains"])):
+            return False
+        anchors.add(anchor)
+        used.update(cited)
+        used_ideas.update(app["ideas"])
+    pairs = [{edge["source"], edge["target"]} for edge in value["relations"]]
+    while (expanded := set().union(used_ideas, *(pair for pair in pairs if used_ideas & pair))) != used_ideas:
+        used_ideas = expanded
+    return new <= used_ideas and (not complete or used == references.keys())
+
+
+def _valid_maintenance(value, active, previous, phase, context, papers):
+    merges = {item["source"]: item["target"] for item in value["merges"]}
+    targets = set(merges.values())
+    survivors = active.keys() - merges.keys()
+    eligible = survivors & context.keys()
+    new = {item["key"] for item in value["concepts"]}
+    if (len(merges) != len(value["merges"]) or not (merges.keys() | targets) <= context.keys()
+            or not merges.keys() <= active.keys() or not targets <= survivors
+            or not _valid_names(value["edits"], {key: active[key] for key in survivors}, editing=True)
+            or not {item["key"] for item in value["edits"]} <= eligible
+            or (phase == "weekly" and (new or value["inspirations"]))):
         return False
-    return all(_has_text(item, ("title", "hypothesis", "design", "baseline", "metric", "falsification"))
-               and len(set(item["idea_keys"])) >= 2 and set(item["idea_keys"]) <= active for item in result["inspirations"])
+    reviewed = {**active, **{item["key"]: item for item in value["edits"]}}
+    if not _valid_daily({"concepts": value["concepts"], "applications": [], "relations": value["relations"]},
+                        {}, {node: active[node] for node in eligible}, reviewed,
+                        graph.remap_edges(previous, merges), monthly_papers=papers):
+        return False
+    return all(set(item["idea_keys"]) <= (eligible | new)
+               and _has_text(item, ("title", "hypothesis", "design", "baseline", "metric", "falsification"))
+               for item in value["inspirations"])
 
 
-def _read_evidence(store, idea_id, *, limit=-1):
-    return [json.loads(payload) for payload, in store.execute("""
-        SELECT payload FROM idea_evidence WHERE idea_id = ?
-        ORDER BY json_extract(payload, '$.publication_date'), evidence_id LIMIT ?
-    """, (idea_id, limit))]
+def _request(root, identity, payload, task, schema, validate, timeout, *, database=None, report=None):
+    item = Paper(identity, "1", "Research ideas", _json(payload))
+    output = run_batch([item], database or Path(root) / "analysis.sqlite3", task=task, result_schema=schema,
+                       timeout=timeout, retry_limit=1, accept_result=lambda _, value: validate(value))
+    if report is not None:
+        _record_attempts(report, identity, output)
+    value = output["papers"][0]["result"]
+    return value if value is not None and validate(value) else None
 
 
-def _index_idea(store, idea):
-    text = " ".join((idea["summary"], idea["principle"], idea["category"], idea["complexity"],
-                     *idea["aliases"], *idea["conditions"], *idea["limitations"]))
-    store.execute("DELETE FROM ideas_fts WHERE idea_id = ?", (idea["id"],))
-    store.execute("INSERT INTO ideas_fts(idea_id, title, text) VALUES (?, ?, ?)",
-                  (idea["id"], idea["title"], text))
+def _absorb(store, root, identity, readings, timeout, *, migration=False, report=None, vocabulary=None):
+    candidates, references = _collect_evidence(readings)
+    if not references:
+        return {}
+    active = graph.active_concepts(store)
+    previous = graph.edges(store)
+    context = graph.recall(store, " ".join(_json(item) for item in candidates))
+    payload = {"readings": candidates, "evidence": references, "existing": context, "migration": migration}
+    if active.keys() - context.keys():
+        payload["other_known_names"] = {node_id: {field: active[node_id][field] for field in ("name", "english", "aliases")}
+                                        for node_id in active.keys() - context.keys()}
+    task = DAILY_TASK + (" Migration: retain all supplied evidence IDs in the output applications." if migration else "")
+    if vocabulary:
+        payload["reviewed_vocabulary"] = vocabulary
+        task += """ The vocabulary is a list of standard mechanisms audited against these papers.
+Use only exactly these Chinese/English name pairs for new concepts. A name in the list does not require creating
+the node. Prefer general concepts to method-specific labels. Preserve precise applications; use notes to place
+concepts only where the numbered evidence supports them. When different domains use the same operation, reuse
+the same concept reference in their respective applications. Use separate applications for distinct paper mechanisms."""
+    validate = lambda value: _valid_daily(value, references, active, active, previous, complete=migration) and (
+        not vocabulary or all(vocabulary.get(item["name"], {}).get("english") == item["english"]
+                              for item in value["concepts"]))
+    value = _request(root, identity, payload, task, DAILY_SCHEMA, validate, timeout, report=report)
+    if value is None:
+        return None
+    return graph.absorb(store, value, references)
 
 
-def _apply_synthesis(store, publication_date, result, candidates, prior):
-    edits = result["edits"]
-    keys = {}
-    for edit in edits:
-        key = edit["key"]
-        new_evidence = [candidates[candidate_id] for candidate_id in edit["candidate_ids"]]
-        keys[key] = key if key in prior else _key("i-", [publication_date, key, new_evidence, edit["prior_ids"]])
-    updates = {"ideas_added": 0, "ideas_updated": 0, "ideas_superseded": 0, "inspirations_added": 0}
-    prior_evidence = {key: _read_evidence(store, key) for key in {key for edit in edits for key in edit["prior_ids"]}}
-    successors = {}
-    for edit in edits:
-        key = keys[edit["key"]]
-        earlier = prior.get(key, {})
-        if earlier:
-            store.execute("INSERT INTO idea_revisions(idea_id, publication_date, previous, successors) VALUES (?, ?, ?, ?)",
-                          (key, publication_date, _json(earlier), _json([key])))
-        fields = {field: edit[field] for field in IDEA_FIELDS}
-        related = [keys.get(other, other) for other in edit["related_keys"]]
-        idea = {**fields, "id": key, "updated_on": max(publication_date, earlier.get("updated_on", publication_date)),
-                "related_idea_ids": list(dict.fromkeys((*earlier.get("related_idea_ids", []), *related)))[:16]}
-        store.execute("INSERT INTO ideas(id, payload) VALUES (?, ?) "
-                      "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload", (key, _json(idea)))
-        _index_idea(store, idea)
-        updates["ideas_updated" if key in prior else "ideas_added"] += 1
-        evidence = [source for candidate_id in edit["candidate_ids"] for source in candidates[candidate_id]["evidence"]]
-        for previous in edit["prior_ids"]:
-            successors.setdefault(previous, []).append(key)
-            evidence.extend(prior_evidence[previous])
-        store.executemany("INSERT OR IGNORE INTO idea_evidence VALUES (?, ?, ?)", (
-            (key, _key("e-", [source[field] for field in ("paper_id", "version", "pdf_sha256", "page", "quote")]),
-             _json(source)) for source in evidence))
-
-    for old_id, replacement_ids in successors.items():
-        if old_id in keys:
-            continue
-        replacements = _json(list(dict.fromkeys(replacement_ids)))
-        store.execute("INSERT INTO idea_revisions(idea_id, publication_date, previous, successors) VALUES (?, ?, ?, ?)",
-                      (old_id, publication_date, _json(prior[old_id]), replacements))
-        store.execute("UPDATE ideas SET active = 0, successors = ? WHERE id = ?", (replacements, old_id))
-        store.execute("DELETE FROM ideas_fts WHERE idea_id = ?", (old_id,))
-        updates["ideas_superseded"] += 1
-
-    for proposed in result["inspirations"]:
-        idea_ids = list(dict.fromkeys(keys.get(key, key) for key in proposed["idea_keys"]))
-        title_key = " ".join(WORD.findall(proposed["title"].casefold()))
-        hypothesis_key = " ".join(WORD.findall(proposed["hypothesis"].casefold()))
-        inspiration_id = _key("h-", hypothesis_key)
-        inspiration = {key: value for key, value in proposed.items() if key != "idea_keys"}
-        inspiration.update(id=inspiration_id, idea_ids=idea_ids, publication_date=publication_date)
-        row = store.execute("INSERT OR IGNORE INTO inspirations VALUES (?, ?, ?, ?)",
-                            (inspiration_id, title_key, hypothesis_key, _json(inspiration)))
-        updates["inspirations_added"] += row.rowcount
-    return updates
-
-
-def _integrate(store, root, run_key, publication_date, report, timeout, allowed_ids=None):
-    readings = store.execute("SELECT paper_id, result FROM deep_readings WHERE publication_date = ? "
-                             "AND status = 'read' ORDER BY paper_id", (run_key,)).fetchall()
-    if allowed_ids is not None:
-        readings = [(key, raw) for key, raw in readings if key in allowed_ids]
-    candidates = {}
-    for _, raw in readings:
-        for idea in json.loads(raw)["ideas"]:
-            candidates[f"C{len(candidates) + 1}"] = idea
-    result = None
-    if candidates:
-        prior = _related_ideas(store, candidates)
-        earlier_inspirations = [{"title": item["title"], "hypothesis": item["hypothesis"]} for item in
-                                _list_inspirations(store, limit=8)]
-        payload = {"publication_date": publication_date, "candidates": candidates, "prior_ideas": prior,
-                   "prior_inspirations": earlier_inspirations}
-        request = Paper(f"knowledge:{run_key}", "1", "Research idea consolidation and research hypotheses",
-                        _json(payload))
-        batch = run_batch([request], root / "analysis.sqlite3", task=SYNTHESIS_TASK, result_schema=SYNTHESIS_SCHEMA,
-                          timeout=timeout, retry_limit=1,
-                          accept_result=lambda _, value: _valid_synthesis(value, candidates, prior))
-        _record_attempts(report, "knowledge_synthesis", batch)
-        result = batch["papers"][0]["result"]
-        if result is None:
+def _integrate(store, root, run_key, report, timeout, allowed_ids=None):
+    readings = [(key, json.loads(raw)) for key, raw in store.execute(
+        "SELECT paper_id,result FROM deep_readings WHERE publication_date=? AND status='read' ORDER BY paper_id",
+        (run_key,)) if allowed_ids is None or key in allowed_ids]
+    if not readings:
+        return
+    selected = [idea for _, result in readings for idea in result["ideas"]]
+    with store:
+        counts = _absorb(store, root, f"knowledge:daily:{run_key}", selected, timeout, report=report)
+        if counts is None:
             _error(report, "knowledge_synthesis_pending")
             return
-    with store:
-        if result is not None:
-            for key, value in _apply_synthesis(store, publication_date, result, candidates, prior).items():
-                report[key] += value
-            report["candidates_discarded"] += len(result["discarded"])
-        store.executemany("UPDATE deep_readings SET status = 'integrated' WHERE publication_date = ? AND paper_id = ?",
+        for key, value in counts.items():
+            report[key] = report.get(key, 0) + value
+        store.executemany("UPDATE deep_readings SET status='integrated' WHERE publication_date=? AND paper_id=?",
                           ((run_key, key) for key, _ in readings))
         _save_report(store, run_key, report)
 
@@ -488,8 +499,7 @@ def run_knowledge(root, day, *, deep_limit=MAX_DEEP_READS, timeout=DEFAULT_TIMEO
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(_database(root))) as store:
-        store.execute("PRAGMA foreign_keys = ON")
-        store.executescript(SCHEMA)
+        prepare_store(store)
         checkpoint = store.execute("SELECT plan, report FROM knowledge_runs WHERE publication_date = ?",
                                    (run_key,)).fetchone()
         if checkpoint:
@@ -517,7 +527,7 @@ def run_knowledge(root, day, *, deep_limit=MAX_DEEP_READS, timeout=DEFAULT_TIMEO
         reserves = sorted((key for key in plan if states[key] == "reserve" and key in rows), key=excluded.__contains__)
         paused = read and _deep_read(store, root, run_key, publication_date, rows, pending, reserves, report, timeout, eligible)
         if integrate and not paused:
-            _integrate(store, root, run_key, publication_date, report, timeout,
+            _integrate(store, root, run_key, report, timeout,
                        eligible if excluded or allowed_ids is not None else None)
         states = {key: (state, json.loads(result) if result else {}) for key, state, result in store.execute(
             "SELECT paper_id, status, result FROM deep_readings WHERE publication_date = ?", (run_key,))}
@@ -559,74 +569,111 @@ def knowledge_status(root, run_key):
         return json.loads(row[0]) if row else None
 
 
-def _active_ids(store, keys):
-    pending = list(keys)
-    seen = set()
-    result = []
-    while pending:
-        key = pending.pop(0)
-        if key in seen:
-            continue
-        seen.add(key)
-        row = store.execute("SELECT active, successors FROM ideas WHERE id = ?", (key,)).fetchone()
-        if row is None:
-            continue
-        active, successors = row
-        if active:
-            result.append(key)
-        else:
-            pending.extend(json.loads(successors))
-    return result
-
-
-def _enrich_idea(store, idea, *, limit):
-    idea["related_idea_ids"] = [key for key in _active_ids(store, idea["related_idea_ids"]) if key != idea["id"]]
-    idea["evidence"] = _read_evidence(store, idea["id"], limit=limit)
-    idea["evidence_count"] = store.execute("SELECT COUNT(*) FROM idea_evidence WHERE idea_id = ?",
-                                           (idea["id"],)).fetchone()[0]
-    return idea
-
-
-def list_ideas(root, query="", *, limit=50):
-    """List active ideas with evidence previews and optional full-text search."""
-    query = query.strip()
-    with _reader(root) as store:
-        if store is None:
-            return []
-        if query:
-            terms = WORD.findall(query)[:20]
-            match = _fts_phrase(terms, " AND ")
-            rows = store.execute(f"""SELECT payload FROM ideas WHERE active = 1 AND (
-                id IN (SELECT idea_id FROM ideas_fts WHERE ideas_fts MATCH ?)
-                OR id IN (SELECT idea_id FROM ideas_fts WHERE instr(lower(title), lower(?)) > 0
-                         OR instr(lower(text), lower(?)) > 0)) ORDER BY {IDEA_ORDER} LIMIT ?
-            """, (match or '""', query, query, limit))
-        else:
-            rows = store.execute(f"SELECT payload FROM ideas WHERE active = 1 ORDER BY {IDEA_ORDER} LIMIT ?", (limit,))
-        return [_enrich_idea(store, json.loads(payload), limit=SUMMARY_EVIDENCE) for payload, in rows]
-
-
-def get_idea(root, idea_id):
-    """Return the complete evidence for one active idea."""
-    with _reader(root) as store:
-        if store is None:
-            return None
-        row = store.execute("SELECT payload FROM ideas WHERE id = ? AND active = 1", (idea_id,)).fetchone()
-        return _enrich_idea(store, json.loads(row[0]), limit=-1) if row else None
-
-
 def _list_inspirations(store, *, limit):
-    rows = store.execute("SELECT payload FROM inspirations ORDER BY json_extract(payload, '$.publication_date') DESC, id "
-                         "LIMIT ?", (limit,))
-    result = []
-    for payload, in rows:
-        idea = json.loads(payload)
-        idea["idea_ids"] = _active_ids(store, idea["idea_ids"])
-        result.append(idea)
-    return result
+    active = graph.active_concepts(store)
+    items = []
+    for raw, in store.execute("SELECT payload FROM inspirations ORDER BY json_extract(payload,'$.publication_date') "
+                              "DESC,id LIMIT ?", (limit,)):
+        item = json.loads(raw)
+        item["idea_ids"] = graph.resolve(store, item["idea_ids"], active)
+        item["ideas"] = [{"id": ref, "name": active[ref]["name"]} for ref in item["idea_ids"]]
+        items.append(item)
+    return items
 
 
 def list_inspirations(root, *, limit=50):
-    """List falsifiable research proposals and their current source ideas."""
-    with _reader(root) as store:
+    with graph.graph_reader(root) as store:
         return _list_inspirations(store, limit=limit) if store is not None else []
+
+
+def _period_payload(store, active, phase, period):
+    relations = graph.edges(store)
+    papers = {}
+    context = {}
+    last = store.execute("SELECT result FROM knowledge_checkpoints WHERE stage=? AND result IS NOT NULL "
+                         "ORDER BY rowid DESC LIMIT 1", (phase,)).fetchone()
+    known = json.loads(last[0]).get("fingerprints", {}) if last else {}
+    fingerprints = {}
+    examples = {}
+    for node, item in active.items():
+        applications = [graph._read_application(store, app) for app in graph._application_ids(store, node)]
+        eligible = [app for app in applications if app["publication_date"] <= period]
+        if applications and not eligible:
+            continue
+        if not applications and item["created_at"][:10] > period:
+            continue
+        applications = eligible
+        papers[node] = sorted({f"{app['paper_id']}:{app['version']}" for app in applications})
+        examples[node] = [{field: app[field] for field in ("paper_id", "version", "problem", "method", "conditions")}
+                          for app in applications[:2]]
+        fingerprints[node] = _key("", [item, applications, [edge for edge in relations if node in edge[:2]]])
+    active = {node: active[node] for node in fingerprints}
+    changed = sorted((node for node in active if known.get(node) != fingerprints[node]),
+                     key=lambda node: (known.get(node) is not None, active[node]["updated_at"], node))
+    if not changed:
+        return None, fingerprints, papers
+    chosen = changed[:24]
+    neighbors = [other for source, target, _ in relations for node, other in ((source, target), (target, source))
+                 if node in chosen]
+    neighbors = [node for node in neighbors if node in active]
+    for node in chosen:
+        neighbors.extend(item["id"] for item in graph.ranked_nodes(active, _json(active[node]), problem=True)[:5])
+    selected = list(dict.fromkeys([*chosen, *neighbors, *active]))[:36]
+    context = {node: {**active[node], "papers": papers[node][:8],
+                      **({"examples": examples[node]} if phase == "monthly" else {})} for node in selected}
+    return {"period_type": phase, "ideas": context, "changed": chosen,
+            "relations": [edge for edge in relations if set(edge[:2]) <= context.keys()]}, fingerprints, papers
+
+
+def review_period(root, phase, period, *, timeout=DEFAULT_TIMEOUT):
+    with closing(sqlite3.connect(_database(root))) as store:
+        prepare_store(store)
+        active = graph.active_concepts(store)
+        payload, _, papers = _period_payload(store, active, phase, period)
+        if payload is None:
+            return {"status": "completed", "noop": True, "period": period}
+        prior = graph.edges(store)
+        identity = _key(f"knowledge:{phase}:", [period, payload])
+        report = {"status": "partial", "period": period, "errors": [], "call_ids": []}
+        context = payload["ideas"]
+        value = _request(root, identity, payload, MAINTENANCE_TASK, MAINTENANCE_SCHEMA,
+                         lambda plan: _valid_maintenance(plan, active, prior, phase, context, papers),
+                         timeout, report=report)
+        if value is None:
+            return report
+        with store:
+            new_keys = graph.add_concepts(store, value["concepts"])
+            remapped = {**value, "relations": [{**edge,
+                "source": new_keys.get(edge["source"], edge["source"]),
+                "target": new_keys.get(edge["target"], edge["target"])} for edge in value["relations"]]}
+            report.update(graph.maintain(store, remapped, active, period, new_keys))
+            report.update(status="completed", ideas_added=len(new_keys))
+            after = graph.active_concepts(store)
+            _, updated, _ = _period_payload(store, after, phase, period)
+            prior_run = store.execute("SELECT result FROM knowledge_checkpoints WHERE stage=? AND result IS NOT NULL "
+                                      "ORDER BY rowid DESC LIMIT 1", (phase,)).fetchone()
+            previous_marks = json.loads(prior_run[0]).get("fingerprints", {}) if prior_run else {}
+            marks = {node: stamp for node, stamp in previous_marks.items() if node in after}
+            examined = context.keys() | set(new_keys.values())
+            for node in examined & updated.keys():
+                marks[node] = updated[node]
+            store.execute("INSERT OR REPLACE INTO knowledge_checkpoints VALUES (?,?,?,?)",
+                          (identity, phase, _json(payload), _json({**report, "fingerprints": marks})))
+        return report
+
+
+def investigate(root, question, *, timeout=DEFAULT_TIMEOUT):
+    sources = graph.problem_sources(root, question)
+    ideas = {node["id"] for node in sources["ideas"]}
+    applications = {item["id"]: set(item["idea_ids"]) for item in sources["applications"]}
+    answer = {"evidence": sources, "hypotheses": [], "status": "insufficient"}
+    if not ideas:
+        return answer
+    validate = lambda value: all(set(item["idea_ids"]) <= ideas and set(item["application_ids"]) <= applications.keys()
+                                 and all(set(item["idea_ids"]) & applications[ref] for ref in item["application_ids"])
+                                 and _has_text(item, ("suggestion", "experiment")) for item in value["hypotheses"])
+    result = _request(root, _key("knowledge:problem:", question), {"question": question, **sources},
+                      PROBLEM_TASK, PROBLEM_SCHEMA, validate, timeout)
+    if result is None:
+        return {**answer, "status": "pending"}
+    return {**answer, **result, "status": "completed"}
