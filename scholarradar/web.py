@@ -188,11 +188,12 @@ def create_app(root=None, frontend=None):
         return {"changed": len(changed), "vote": body.vote, "training": training}
 
     @service.get("/api/recommendations")
-    def recommendations(limit: Annotated[int, Query(ge=1, le=50)] = 20):
+    def recommendations(limit: Annotated[int | None, Query(ge=1, le=50)] = None):
         if scheduler.read_schedule(root)["mode"] == "manual" and (current := reading.ranked_papers(root)):
             status = "personalized" if any("preference_probability" in paper for paper in current) else "fallback"
-            available = [row for row in reading.choices(root, current) if not row.get("skipped")]
-            return {"status": status, "papers": with_votes(available[:limit])}
+            return {"status": status, "publication_date": current[0]["publication_date"],
+                    "papers": with_votes(reading.choices(root, current[:limit]))}
+        limit = limit or 20
         catalog = sync_catalog(root)
         ranked = recommend(database, limit=limit, catalog=catalog)
         if ranked["papers"]:

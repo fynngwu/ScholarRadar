@@ -238,7 +238,7 @@ function paperKey(paper: Paper) {
 type ReadingAction = 'rough' | 'deep' | 'synthesize' | 'skip' | 'restore' | 'save' | 'unsave'
 
 export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; refresh: number; onVotes: (papers: Paper[], vote: Vote) => void }) {
-  const resource = useResource<{ status: string; papers: Paper[] }>(`/recommendations${refresh ? `?revision=${refresh}` : ''}`)
+  const resource = useResource<{ status: string; publication_date?: string; papers: Paper[] }>(`/recommendations${refresh ? `?revision=${refresh}` : ''}`)
   const library = useResource<{ papers: Paper[] }>('/reading', 5000)
   const pipeline = useResource<Pipeline>('/pipeline', 5000)
   const [selected, setSelected] = useState<Record<string, Paper>>({})
@@ -339,15 +339,22 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
         </details>}
       </article>)}
     </section>}</Result>
-    <Result resource={resource}>{({ status, papers }) => <>
+    <Result resource={resource}>{({ status, publication_date, papers }) => <>
       <Card className="surface recommendation-note">
         <div className="metric-icon purple"><Sparkles aria-hidden="true" /></div>
         <div><h2>{status === 'personalized' ? '个性化模型已启用' : '当前按默认优先级推荐'}</h2>
           <p>{status === 'personalized' ? '对论文点赞或点踩，更新后续推荐。' : '在已有向量的论文中评价至少两篇（含至少一篇点赞），即可开始学习你的偏好。'}</p></div>
       </Card>
-      {papers.length ? <div className="stack">{papers.map((paper) => <article className="stack" key={paperKey(paper)}>
-        {controls(paper)}<PaperCard paper={paper} votes={votes} />
-      </article>)}</div>
+      {papers.length ? (publication_date ? ['frontier', 'historical'] : ['all']).map((source) => {
+        const group = source === 'all' ? papers : papers.filter((paper) => paper.source === source)
+        const title = source === 'frontier' ? '前沿论文' : source === 'historical' ? '历史论文' : undefined
+        return <section className="stack" key={source} aria-label={title}>
+          {title && <SectionHeading title={title} note={`${group.length} 篇`} />}
+          {group.map((paper) => <article className="stack" key={paperKey(paper)}>
+            {controls(paper)}<PaperCard paper={paper} votes={votes} />
+          </article>)}
+        </section>
+      })
         : <Empty icon={Sparkles} title="暂无可推荐的论文"><Link className="text-link" href="/papers">浏览论文 <ArrowRight aria-hidden="true" /></Link></Empty>}
     </>}</Result>
   </>

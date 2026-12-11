@@ -65,9 +65,12 @@ def ranked_papers(root):
         return []
     metadata = _read(root / release / "metadata.json")
     originals = {_key(row): row for row in metadata["papers"]}
-    return [{**originals[_key(row)], **row, "publication_date": release,
-             "url": f"https://arxiv.org/abs/{row['paper_id']}v{row['version']}"}
-            for row in metadata["selection"]["papers"]]
+    frontier = [{**originals[_key(row)], **row, "source": "frontier",
+                 "url": f"https://arxiv.org/abs/{row['paper_id']}v{row['version']}"}
+                for row in metadata["selection"]["papers"] if row.get("selection")]
+    path = root / release / "historical-selection.json"
+    historical = [{**row, "source": "historical"} for row in _read(path)["papers"]] if path.is_file() else []
+    return [{**row, "publication_date": release} for row in (*frontier, *historical)]
 
 
 def resolve_papers(root, keys):
@@ -181,22 +184,24 @@ def run_selected(root, stage, keys, include_ideas, progress):
                                   [(include_ideas, *_key(row)) for row in reused])
         completed = len(reused)
         reused_keys = set(map(_key, reused))
-        releases = defaultdict(list)
+        pending = defaultdict(list)
         for row in papers:
             if _key(row) not in reused_keys:
-                releases[row["publication_date"]].append(row)
-        groups = ((release, rows[offset:offset + MAX_DEEP_READS]) for release, rows in releases.items()
+                pending[row.get("deep_run"), row["publication_date"]].append(row)
+        groups = ((key, release, rows[offset:offset + MAX_DEEP_READS]) for (key, release), rows in pending.items()
                   for offset in range(0, len(rows), MAX_DEEP_READS))
-        for release, group in groups:
-            work_key = "selected:" + sha256(json.dumps(sorted(map(_key, group))).encode()).hexdigest()[:24]
+        for key, release, group in groups:
+            work_key = key or "selected:" + sha256(json.dumps(sorted(map(_key, group))).encode()).hexdigest()[:24]
+            ids = [row["paper_id"] for row in group]
             with _store(root) as store, store:
+                plan = [item for item, in store.execute(
+                    "SELECT paper_id FROM reading WHERE deep_run=?", (key,))] if key else ids
                 store.executemany("UPDATE reading SET depth='deep', deep_run=?, include_ideas=? "
                                   "WHERE paper_id=? AND version=?",
                                   ((work_key, include_ideas if include_ideas is not None else row.get("include_ideas", False),
                                     *_key(row)) for row in group))
-            result = read_deep(root, {"publication_date": release, "papers": group}, deep_limit=len(group),
-                                   picked=[row["paper_id"] for row in group], run_key=work_key)
-            completed += result["deep_completed"]
+            read_deep(root, {"publication_date": release, "papers": group}, picked=plan, run_key=work_key, allowed_ids=set(ids))
+            completed += len(fulltext_results(root, work_key).keys() & ids)
     return {"chosen": len(papers), "completed": completed, "partial": completed != len(papers)}
 
 

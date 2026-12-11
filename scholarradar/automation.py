@@ -120,8 +120,10 @@ def _run_stage(root, request, progress, options, deep_limit):
     if day is None:
         raise ValueError("请先完成该批次粗读")
     action = read_deep if stage == "deep" else synthesize_day
-    knowledge = action(root, day, deep_limit=deep_limit)
-    pending = knowledge["deep_completed"] < knowledge["selected"] if stage == "deep" else knowledge["status"] == "partial"
+    knowledge = action(root, day, deep_limit=deep_limit, skipped=options["skipped"])
+    skipped_pending = sum(row["status"] == "skipped" for row in knowledge["readings"])
+    pending = (knowledge["deep_completed"] + skipped_pending < knowledge["selected"]
+               if stage == "deep" else knowledge["status"] == "partial")
     summary = {"knowledge": knowledge}
     if stage == "synthesize":
         selected = synthesize_selected(root, requested_date)

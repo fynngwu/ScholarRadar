@@ -313,19 +313,28 @@ def recommendation_summary(release, metadata, historical):
             "historical_selected": len(historical["papers"]), "historical": historical}
 
 
-def _rough_snapshot(root, source, metadata, historical, skipped, **options):
+def _rough_snapshot(root, source, metadata, historical, skipped, previous=None, **options):
     frontier = [paper for group in metadata["selection"]["batches"] for paper in group]
     historical_inputs = [{key: paper[key] for key in ("paper_id", "version", "title", "abstract")}
                          for paper in historical["papers"]]
     papers = [Paper(**paper) for paper in (*frontier, *historical_inputs)
               if (paper["paper_id"], str(paper["version"])) not in skipped]
     analysis = run_batch(papers, root / "analysis.sqlite3", **options)
+    retained = [row["reading"] for row in (*previous["papers"], *previous.get("historical_papers", []))
+                if (row["paper_id"], str(row["version"])) in skipped and row["reading_status"] == "completed"
+                and row.get("reading")] if previous else []
+    if retained:
+        analysis["papers"].extend(retained)
+        analysis["completed_count"] += len(retained)
+        analysis["coverage"] = analysis["completed_count"] / (len(papers) + len(retained))
     return _snapshot(source["listing"], metadata, historical, analysis, skipped)
 
 
 def rough_day(root, directory, source, metadata, historical, *, backfill_history=False, skipped=(), **options):
     previous = rough_checkpoint(directory)
-    if previous and not previous["statistics"]["pending_paper_ids"] and not previous.get("manual_only"):
+    if (previous and not previous["statistics"]["pending_paper_ids"] and not previous.get("manual_only")
+            and all(row["reading_status"] != "skipped" or (row["paper_id"], str(row["version"])) in skipped
+                    for row in (*previous["papers"], *previous.get("historical_papers", [])))):
         if not backfill_history or len(historical["papers"]) <= len(previous.get("historical_papers", [])):
             return previous
     if not historical.get("analysis_started"):
@@ -336,7 +345,7 @@ def rough_day(root, directory, source, metadata, historical, *, backfill_history
                                    fill_quota=backfill_history)
         historical["analysis_started"] = True
         _save(directory / "historical-selection.json", historical)
-    snapshot = _rough_snapshot(root, source, metadata, historical, skipped, **options)
+    snapshot = _rough_snapshot(root, source, metadata, historical, skipped, previous, **options)
     _save(directory / "rough.json", snapshot)
     return snapshot
 
@@ -344,8 +353,10 @@ def rough_day(root, directory, source, metadata, historical, *, backfill_history
 def run_day(root=ARCHIVE_ROOT, *, publication_date=None, config_path=CONFIG, rss_dir=None,
             daily_file=None, openalex_path=None, batch_size=DEFAULT_BATCH_SIZE, timeout=DEFAULT_TIMEOUT,
             plan_only=False, history_cache_only=False, prepare_preferences=None, retry_limit=None,
-            on_progress=None, backfill_history=False, allow_history_shortfall=False, skipped=(), deep_limit=0):
+            on_progress=None, backfill_history=False, allow_history_shortfall=False, skipped=None, deep_limit=0):
     """Run the release stages in order, reusing their checkpoints."""
+    from scholarradar.reading import skipped_papers
+
     root = Path(root)
     progress = on_progress or (lambda *_: None)
     with _locked_archive(root):
@@ -357,15 +368,16 @@ def run_day(root=ARCHIVE_ROOT, *, publication_date=None, config_path=CONFIG, rss
                                             backfill_history=backfill_history, allow_history_shortfall=allow_history_shortfall)
         if plan_only:
             return recommendation_summary(release, metadata, historical)
+        skipped = skipped_papers(root) if skipped is None else skipped
         progress("rough_reading", release)
         day = rough_day(root, directory, source, metadata, historical, backfill_history=backfill_history,
                         skipped=skipped, batch_size=batch_size, timeout=timeout, retry_limit=retry_limit)
         if deep_limit and not day["statistics"]["pending_paper_ids"]:
             progress("deep", release)
-            knowledge = read_deep(root, day, deep_limit=deep_limit, timeout=timeout)
+            knowledge = read_deep(root, day, deep_limit=deep_limit, timeout=timeout, skipped=skipped)
             if not any(error["code"] in STOP_ERRORS for error in knowledge["errors"]):
                 progress("synthesize", release)
-                synthesize_day(root, day, deep_limit=deep_limit, timeout=timeout)
+                synthesize_day(root, day, deep_limit=deep_limit, timeout=timeout, skipped=skipped)
         progress("report", release)
         return publish_day(root, release)
 

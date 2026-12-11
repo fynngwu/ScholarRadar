@@ -7,7 +7,7 @@ from urllib.error import URLError
 
 from scholarradar.fulltext import FullTextUnavailable
 from scholarradar.knowledge import (
-    DEEP_SCHEMA, get_idea, list_ideas, list_inspirations, run_knowledge,
+    DEEP_SCHEMA, fulltext_results, get_idea, list_ideas, list_inspirations, read_deep, run_knowledge, synthesize_day,
 )
 
 
@@ -31,6 +31,42 @@ def fulltext(root, row):
 
 
 class KnowledgeTests(unittest.TestCase):
+    def test_skip_defers_checkpointed_deep_work_and_synthesis_until_restore(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        first, second = paper("2612.11111", "已精读"), paper("2612.11112", "待精读")
+        day = {"publication_date": "2026-12-10", "papers": [first, second]}
+
+        def load(root, row):
+            if row is second:
+                raise URLError("temporary failure")
+            return fulltext(root, row)
+
+        def batch(inputs, database, *, result_schema, **options):
+            if result_schema == DEEP_SCHEMA:
+                value = {"ideas": [{**idea("保留界"), "evidence": [{"page": 3, "quote": QUOTE}]}]}
+            else:
+                payload = json.loads(inputs[0].abstract)
+                self.assertEqual(len(payload["candidates"]), 2)
+                value = {"edits": [], "inspirations": [], "discarded": []}
+            return {"papers": [{"paper_id": row.paper_id, "call_id": 1, "result": value} for row in inputs],
+                    "attempts": [], "pending_paper_ids": []}
+
+        with patch("scholarradar.knowledge.run_batch", side_effect=batch) as calls:
+            with patch("scholarradar.knowledge.load_fulltext", side_effect=load):
+                initial = read_deep(root, day)
+            self.assertEqual(initial["deep_completed"], 1)
+            skipped = {(row["paper_id"], row["version"]) for row in day["papers"]}
+            with patch("scholarradar.knowledge.load_fulltext", side_effect=fulltext) as pdf:
+                self.assertEqual(run_knowledge(root, day, skipped=skipped)["pending_paper_ids"], [])
+                pdf.assert_not_called()
+                self.assertEqual(calls.call_count, 1)
+                self.assertEqual(fulltext_results(root, day["publication_date"])[first["paper_id"]]["status"], "read")
+                resumed = read_deep(root, day)
+                self.assertEqual(resumed["deep_completed"], 2)
+                self.assertEqual([call.args[1] for call in pdf.call_args_list], [second])
+            self.assertEqual(synthesize_day(root, day)["status"], "completed")
+            self.assertEqual(calls.call_count, 3)
+
     def test_partial_day_retries_remaining_pdf_without_duplicate_ideas_and_merges_prior_evidence(self):
         left, right = paper("2612.11111", "左界"), paper("2612.11112", "右界")
         day = {"publication_date": "2026-12-09", "papers": [left, right]}

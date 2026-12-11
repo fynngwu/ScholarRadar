@@ -6,8 +6,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from scholarradar.pipeline import main
+from scholarradar.pipeline import main, rough_checkpoint
 from scholarradar.prefilter import CONFIG
+from scholarradar.reading import update_choices
 from test_batch import completed
 from test_daily import feed
 
@@ -52,6 +53,13 @@ class PipelineTests(TestCase):
             status, result = self.invoke("run", "--date", self.day)
             self.assertEqual(status, 1)
             self.assertEqual(json.loads(result)["pending_paper_ids"], [second_id])
+            update_choices(self.root, [(first_id, "1"), (second_id, "1")], "skip")
+            status, result = self.invoke("run", "--date", self.day)
+            self.assertEqual(status, 0)
+            self.assertEqual(json.loads(result)["completed_count"], 1)
+            states = {row["paper_id"]: row["reading_status"] for row in rough_checkpoint(self.root / self.day)["papers"]}
+            self.assertEqual(states, {first_id: "completed", second_id: "skipped"})
+            update_choices(self.root, [(first_id, "1"), (second_id, "1")], "restore")
             status, result = self.invoke("run", "--date", self.day)
             self.assertEqual(status, 0)
             self.assertEqual(json.loads(result)["completed_count"], 2)
