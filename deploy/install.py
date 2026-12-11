@@ -1,5 +1,6 @@
 """Install ScholarRadar's systemd units for the current user."""
 
+import argparse
 import json
 import os
 import shutil
@@ -67,7 +68,7 @@ def wait_for_web():
     raise RuntimeError(f"Health check failed. See: journalctl --user -u {WEB} -n 50")
 
 
-def install():
+def install(*, systemd_timer=False):
     codex = shutil.which("codex")
     if not codex:
         raise RuntimeError("Install Codex CLI and make codex available on PATH before installing")
@@ -83,6 +84,8 @@ def install():
     )
 
     units = render_units(ROOT, Path(codex).absolute().parent)
+    if not systemd_timer:
+        units = {WEB: units[WEB]}
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     destination = config / "systemd" / "user"
     for name in units:
@@ -103,13 +106,17 @@ def install():
     systemctl("enable", WEB)
     systemctl("restart", WEB)
     wait_for_web()
-    systemctl("enable", "--now", TIMER)
-    systemctl("list-timers", "--all", "--no-pager", TIMER)
+    if systemd_timer:
+        systemctl("enable", "--now", TIMER)
+        systemctl("list-timers", "--all", "--no-pager", TIMER)
     print("ScholarRadar is available at http://127.0.0.1:8765/")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--systemd-timer", action="store_true", help="Also install the legacy systemd timer")
+    args = parser.parse_args()
     try:
-        install()
+        install(systemd_timer=args.systemd_timer)
     except (OSError, ValueError, subprocess.CalledProcessError, RuntimeError) as error:
         raise SystemExit(f"Deployment failed: {error}") from error

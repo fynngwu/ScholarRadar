@@ -216,6 +216,7 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px soli
 .settings-row input[type='number'] { appearance: textfield; }
 .form-stack { display: grid; gap: 11px; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.paper-select { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; }
 .error-alert, .success { border: 1px solid #efccd4; border-radius: 7px; background: #fff1f3; color: #8e2a3e; font-size: 12px; line-height: 1.6; padding: 8px 10px; overflow-wrap: anywhere; }
 .operations-card .error-alert { margin-top: 10px; }
 .success { background: #edf9f5; border-color: #c5eade; color: #19664f; }

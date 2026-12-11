@@ -24,6 +24,42 @@ def work(work_id, title, text, *, doi=None, refs=(), locations=(), field=None):
 
 
 class HistoricalTests(TestCase):
+    def test_backfill_resumes_an_underfilled_archive_without_rereading_papers(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        config = json.loads(CONFIG.read_text())
+        config["historical"] = {"quotas": {"classic": 1, "impact": 2, "citation": 0, "transfer": 0},
+                                "impact_searches": ["routing"]}
+        config_path = root / "config.json"
+        config_path.write_text(json.dumps(config))
+        day = "2026-12-10"
+        snapshot = root / "release.json"
+        snapshot.write_text(json.dumps({"publication_date": day, "feeds": {}, "papers": []}))
+        enrichment = root / "openalex.json"
+        enrichment.write_text('{"papers": {}}')
+        works = [work(key, "Vehicle routing heuristics", "We introduce a local search.")
+                 for key in ("W1", "W2", "W3")]
+
+        def openalex(entity, params):
+            return {"results": works if params.get("search") == "routing" else [], "meta": {}}
+
+        with (patch("scholarradar.historical.openalex_request", side_effect=openalex),
+              patch.dict("os.environ", {"WB2API_KEY": "test-key"}),
+              patch("scholarradar.batch.subprocess.run", return_value=completed(["W1", "W2"]))):
+            first = run_day(root, publication_date=day, daily_file=snapshot, openalex_path=enrichment,
+                            config_path=config_path)
+        self.assertEqual(first["statistics"]["historical_shortfall"], 1)
+        options = {"publication_date": day, "history_cache_only": True, "backfill_history": True}
+        plan = run_day(root, **options, plan_only=True)
+        self.assertEqual(plan["historical_selected"], 3)
+        with (patch.dict("os.environ", {"WB2API_KEY": "test-key"}),
+              patch("scholarradar.batch.subprocess.run", return_value=completed(["W3"])) as codex):
+            resumed = run_day(root, **options)
+        self.assertEqual(resumed["statistics"]["historical_shortfall"], 0)
+        self.assertEqual(resumed["statistics"]["historical_completed"], 3)
+        self.assertEqual(resumed["statistics"]["historical_counts"]["impact"], 3)
+        codex.assert_called_once()
+        self.assertEqual([p["paper_id"] for p in json.loads(codex.call_args.kwargs["input"])["papers"]], ["W3"])
+
     def test_openalex_routes_feed_day_plan_and_completed_readings_leave_pool(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         config = json.loads(CONFIG.read_text())

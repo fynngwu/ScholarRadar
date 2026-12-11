@@ -3,6 +3,7 @@
 from collections import Counter, deque
 from contextlib import closing, contextmanager
 from datetime import date
+from functools import partial
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -10,13 +11,14 @@ import re
 import sqlite3
 from urllib.error import HTTPError, URLError
 
-from scholarradar.batch import DEFAULT_TIMEOUT, STOP_ERRORS, Paper, run_batch
+from scholarradar.batch import DEFAULT_TIMEOUT, STOP_ERRORS, Paper, read_attempts, run_batch
 from scholarradar.fulltext import FullTextUnavailable, load_fulltext
 from scholarradar.metadata import ID
 
 
 MAX_DEEP_READS = 3
 MAX_FALLBACK_PDFS = 2
+MAX_EVIDENCE_FAILURES = 2
 MAX_RELATED_IDEAS = 12
 SUMMARY_EVIDENCE = 8
 WORD = re.compile(r"[^\W_]+", re.UNICODE)
@@ -205,8 +207,8 @@ def _record_attempts(report, stage, batch):
     return bool(STOP_ERRORS.intersection(stage_errors))
 
 
-def _mark_unavailable(store, publication_date, paper_id, report, reason, reserve):
-    _error(report, "fulltext_unavailable", paper_id, reason)
+def _mark_unavailable(store, publication_date, paper_id, report, reason, reserve, *, code="fulltext_unavailable"):
+    _error(report, code, paper_id, reason)
     replacement = next(reserve, None)
     with store:
         store.execute("UPDATE deep_readings SET status = 'unavailable', result = ? "
@@ -218,25 +220,41 @@ def _mark_unavailable(store, publication_date, paper_id, report, reason, reserve
     return replacement
 
 
-def _deep_read(store, root, publication_date, papers, pending, reserves, report, timeout):
+def _evidence_failures(attempts):
+    return Counter(issue["paper_id"] for attempt in attempts for issue in attempt["errors"]
+                   if issue["code"] == "unverified_evidence" and issue.get("paper_id"))
+
+
+def _deep_read(store, root, run_key, publication_date, papers, pending, reserves, report, timeout):
     sources = {}
     inputs = []
     retry_counts = report.setdefault("deep_retry_counts", {})
+    failures = Counter(report.get("deep_evidence_failures", {}))
+    if "deep_evidence_failures" not in report and (previous := set(report["call_ids"])):
+        attempts = read_attempts(root / "analysis.sqlite3", after_id=min(previous) - 1)
+        failures.update(_evidence_failures(attempt for attempt in attempts if attempt["call_id"] in previous))
     queue = deque(sorted(pending, key=lambda key: retry_counts.get(key, 0)))
     reserve = iter(papers[key] for key in reserves)
     while queue:
         paper = papers[queue.popleft()]
         paper_id = paper["paper_id"]
+        if failures[paper_id] >= MAX_EVIDENCE_FAILURES:
+            replacement = _mark_unavailable(store, run_key, paper_id, report,
+                                            "Repeated failures to verify PDF evidence", reserve,
+                                            code="pdf_evidence_retry_exhausted")
+            if replacement:
+                queue.append(replacement["paper_id"])
+            continue
         try:
             source = load_fulltext(root, paper)
         except FullTextUnavailable as error:
-            replacement = _mark_unavailable(store, publication_date, paper_id, report, str(error), reserve)
+            replacement = _mark_unavailable(store, run_key, paper_id, report, str(error), reserve)
             if replacement:
                 queue.append(replacement["paper_id"])
             continue
         except HTTPError as error:
             if error.code in (403, 404, 410):
-                replacement = _mark_unavailable(store, publication_date, paper_id, report, f"PDF HTTP {error.code}", reserve)
+                replacement = _mark_unavailable(store, run_key, paper_id, report, f"PDF HTTP {error.code}", reserve)
                 if replacement:
                     queue.append(replacement["paper_id"])
             else:
@@ -258,6 +276,8 @@ def _deep_read(store, root, publication_date, papers, pending, reserves, report,
                       batch_size=len(inputs), timeout=timeout, retry_limit=1,
                       accept_result=lambda paper, result: _valid_quotes(result, papers[paper.paper_id],
                                                                        sources[paper.paper_id]))
+    failures.update(_evidence_failures(batch["attempts"]))
+    report["deep_evidence_failures"] = dict(failures)
     for attempt in batch["attempts"]:
         if attempt.get("phase") == "retry":
             for key in attempt["pending_paper_ids"]:
@@ -276,8 +296,12 @@ def _deep_read(store, root, publication_date, papers, pending, reserves, report,
                      for idea in row["result"]["ideas"]]
             store.execute("UPDATE deep_readings SET status = 'read', result = ? "
                           "WHERE publication_date = ? AND paper_id = ?",
-                          (_json({"ideas": ideas, "call_id": row["call_id"]}), publication_date, paper_id))
-        _save_report(store, publication_date, report)
+                          (_json({"ideas": ideas, "call_id": row["call_id"]}), run_key, paper_id))
+        _save_report(store, run_key, report)
+    exhausted = [key for key in batch["pending_paper_ids"] if failures[key] >= MAX_EVIDENCE_FAILURES]
+    if exhausted and not paused:
+        remaining = [row["paper_id"] for row in reserve]
+        return _deep_read(store, root, run_key, publication_date, papers, exhausted, remaining, report, timeout)
     return paused
 
 
@@ -404,9 +428,11 @@ def _apply_synthesis(store, publication_date, result, candidates, prior):
     return updates
 
 
-def _integrate(store, root, publication_date, report, timeout):
+def _integrate(store, root, run_key, publication_date, report, timeout, allowed_ids=None):
     readings = store.execute("SELECT paper_id, result FROM deep_readings WHERE publication_date = ? "
-                             "AND status = 'read' ORDER BY paper_id", (publication_date,)).fetchall()
+                             "AND status = 'read' ORDER BY paper_id", (run_key,)).fetchall()
+    if allowed_ids is not None:
+        readings = [(key, raw) for key, raw in readings if key in allowed_ids]
     candidates = {}
     for _, raw in readings:
         for idea in json.loads(raw)["ideas"]:
@@ -418,7 +444,7 @@ def _integrate(store, root, publication_date, report, timeout):
                                 _list_inspirations(store, limit=8)]
         payload = {"publication_date": publication_date, "candidates": candidates, "prior_ideas": prior,
                    "prior_inspirations": earlier_inspirations}
-        request = Paper(f"knowledge:{publication_date}", "1", "Research idea consolidation and research hypotheses",
+        request = Paper(f"knowledge:{run_key}", "1", "Research idea consolidation and research hypotheses",
                         _json(payload))
         batch = run_batch([request], root / "analysis.sqlite3", task=SYNTHESIS_TASK, result_schema=SYNTHESIS_SCHEMA,
                           timeout=timeout, retry_limit=1,
@@ -434,19 +460,21 @@ def _integrate(store, root, publication_date, report, timeout):
                 report[key] += value
             report["candidates_discarded"] += len(result["discarded"])
         store.executemany("UPDATE deep_readings SET status = 'integrated' WHERE publication_date = ? AND paper_id = ?",
-                          ((publication_date, key) for key, _ in readings))
-        _save_report(store, publication_date, report)
+                          ((run_key, key) for key, _ in readings))
+        _save_report(store, run_key, report)
 
 
 def _save_report(store, publication_date, report):
     store.execute("UPDATE knowledge_runs SET report = ? WHERE publication_date = ?", (_json(report), publication_date))
 
 
-def run_knowledge(root, day, *, deep_limit=MAX_DEEP_READS, timeout=DEFAULT_TIMEOUT):
+def run_knowledge(root, day, *, deep_limit=MAX_DEEP_READS, timeout=DEFAULT_TIMEOUT,
+                  picked=None, run_key=None, read=True, integrate=True, allowed_ids=None):
     """Deep-read and consolidate one completed release day, under the archive's writer lock."""
     if type(deep_limit) is not int or not 0 <= deep_limit <= MAX_DEEP_READS:
         raise ValueError(f"Knowledge deep-read limit must be between 0 and {MAX_DEEP_READS}")
     publication_date = date.fromisoformat(day["publication_date"]).isoformat()
+    run_key = run_key or publication_date
     report = {"status": "skipped", "selected": 0, "deep_completed": 0, "ideas_added": 0,
               "ideas_updated": 0, "ideas_superseded": 0, "inspirations_added": 0, "candidates_discarded": 0,
               "pending_paper_ids": [], "unavailable_paper_ids": [], "readings": [], "call_ids": [], "errors": []}
@@ -458,31 +486,35 @@ def run_knowledge(root, day, *, deep_limit=MAX_DEEP_READS, timeout=DEFAULT_TIMEO
         store.execute("PRAGMA foreign_keys = ON")
         store.executescript(SCHEMA)
         checkpoint = store.execute("SELECT plan, report FROM knowledge_runs WHERE publication_date = ?",
-                                   (publication_date,)).fetchone()
+                                   (run_key,)).fetchone()
         if checkpoint:
             plan, report = map(json.loads, checkpoint)
             if report["status"] == "completed":
                 return report
-        else:
-            plan = _select_papers(day, deep_limit + MAX_FALLBACK_PDFS)
+        elif read:
+            plan = picked if picked is not None else _select_papers(day, deep_limit + MAX_FALLBACK_PDFS)
             report.update(status="partial", selected=min(deep_limit, len(plan)))
             with store:
                 store.execute("INSERT INTO knowledge_runs VALUES (?, ?, ?)",
-                              (publication_date, _json(plan), _json(report)))
+                              (run_key, _json(plan), _json(report)))
                 store.executemany("INSERT INTO deep_readings VALUES (?, ?, ?, NULL)",
-                                  ((publication_date, key, "pending" if index < deep_limit else "reserve")
+                                  ((run_key, key, "pending" if index < deep_limit else "reserve")
                                    for index, key in enumerate(plan)))
-        report["errors"] = []
+        else:
+            return report
+        report["errors"] = [] if read else [issue for issue in report["errors"]
+                                           if issue["code"] != "knowledge_synthesis_pending"
+                                           and issue.get("detail") != "knowledge_synthesis"]
         rows = {row["paper_id"]: row for row in (*day["papers"], *day.get("historical_papers", []))}
         states = dict(store.execute("SELECT paper_id, status FROM deep_readings WHERE publication_date = ?",
-                                    (publication_date,)))
+                                    (run_key,)))
         pending = [key for key in plan if states[key] == "pending"]
         reserves = [key for key in plan if states[key] == "reserve"]
-        paused = _deep_read(store, root, publication_date, rows, pending, reserves, report, timeout)
-        if not paused:
-            _integrate(store, root, publication_date, report, timeout)
+        paused = read and _deep_read(store, root, run_key, publication_date, rows, pending, reserves, report, timeout)
+        if integrate and not paused:
+            _integrate(store, root, run_key, publication_date, report, timeout, allowed_ids)
         states = {key: (state, json.loads(result) if result else {}) for key, state, result in store.execute(
-            "SELECT paper_id, status, result FROM deep_readings WHERE publication_date = ?", (publication_date,))}
+            "SELECT paper_id, status, result FROM deep_readings WHERE publication_date = ?", (run_key,))}
         report["readings"] = [{"paper_id": key, "status": states[key][0],
                                "ideas": len(states[key][1].get("ideas", [])), "detail": states[key][1].get("detail")}
                               for key in plan if states[key][0] != "reserve"]
@@ -491,10 +523,32 @@ def run_knowledge(root, day, *, deep_limit=MAX_DEEP_READS, timeout=DEFAULT_TIMEO
         report["unavailable_paper_ids"] = [row["paper_id"] for row in report["readings"]
                                            if row["status"] == "unavailable"]
         report["deep_completed"] = sum(row["status"] in ("read", "integrated") for row in report["readings"])
-        report["status"] = "partial" if report["pending_paper_ids"] else "completed"
+        report["status"] = ("partial" if report["pending_paper_ids"] or report["deep_completed"] < report["selected"]
+                            else "completed")
         with store:
-            _save_report(store, publication_date, report)
+            _save_report(store, run_key, report)
         return report
+
+
+read_deep = partial(run_knowledge, integrate=False)
+synthesize_day = partial(run_knowledge, read=False)
+
+
+def fulltext_results(root, run_key):
+    with _reader(root) as store:
+        if store is None:
+            return {}
+        rows = store.execute("SELECT paper_id, status, result FROM deep_readings WHERE publication_date = ? "
+                             "AND status IN ('read', 'integrated')", (run_key,))
+        return {key: {**json.loads(result), "status": status} for key, status, result in rows}
+
+
+def knowledge_status(root, run_key):
+    with _reader(root) as store:
+        if store is None:
+            return None
+        row = store.execute("SELECT report FROM knowledge_runs WHERE publication_date = ?", (run_key,)).fetchone()
+        return json.loads(row[0]) if row else None
 
 
 def _active_ids(store, keys):

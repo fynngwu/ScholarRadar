@@ -135,3 +135,30 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(call.call_count, 1)
             self.assertEqual([item.paper_id for item in call.call_args.args[0]], [first["paper_id"], second["paper_id"]])
             self.assertEqual([item.args[1] for item in load.call_args_list], [first, classic, second])
+
+    def test_repeated_unverified_evidence_advances_to_the_next_pdf(self):
+        first = paper("2612.11120", "引句校验失败")
+        reserve = paper("2612.11121", "候补篇")
+        day = {"publication_date": "2026-12-09", "papers": [first, reserve]}
+
+        def batch(inputs, database, **options):
+            picked, = inputs
+            key = picked.paper_id
+            if key == first["paper_id"]:
+                errors = [{"code": "unverified_evidence", "paper_id": key}]
+                attempts = [{"call_id": 1, "errors": errors}, {"call_id": 2, "errors": errors}]
+                return {"papers": [{"paper_id": key, "result": None}], "attempts": attempts,
+                        "pending_paper_ids": [key]}
+            return {"papers": [{"paper_id": key, "call_id": 3, "result": {"ideas": []}}],
+                    "attempts": [{"call_id": 3, "errors": []}], "pending_paper_ids": []}
+
+        with (TemporaryDirectory() as root,
+              patch("scholarradar.knowledge.load_fulltext", side_effect=fulltext),
+              patch("scholarradar.knowledge.run_batch", side_effect=batch) as call):
+            report = run_knowledge(root, day, deep_limit=1)
+            self.assertEqual(report["status"], "completed")
+            self.assertEqual(report["deep_completed"], 1)
+            self.assertEqual(report["unavailable_paper_ids"], [first["paper_id"]])
+            self.assertEqual(report["call_ids"], [1, 2, 3])
+            self.assertEqual([args.args[0][0].paper_id for args in call.call_args_list],
+                             [first["paper_id"], reserve["paper_id"]])

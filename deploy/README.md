@@ -1,6 +1,6 @@
 # ScholarRadar 本机部署
 
-运行环境为启用 systemd 用户服务的 Linux 主机。Web 默认访问地址为 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。前端构建产物与 FastAPI 由同一服务提供，自动流水线使用同一份本地 SQLite 和归档。这个部署面向单个本地研究者，服务只绑定回环地址。
+FastAPI 启动后每 30 秒用 Python 标准库检查日任务。网站、内置调度和独立 CLI 使用同一归档与执行入口。Linux 的 systemd 安装脚本默认管理 Web 服务。前端构建产物与 FastAPI 由同一服务提供，自动流水线使用同一份本地 SQLite 和归档。Web 服务面向单个本地研究者，默认只监听回环地址。 [本机站点](http://127.0.0.1:8765/)
 
 ## 本地开发（macOS 和 Linux）
 
@@ -38,17 +38,36 @@ npm --prefix frontend run build
 ```bash
 .venv/bin/python deploy/install.py
 curl --fail --silent http://127.0.0.1:8765/api/health
-systemctl --user list-timers --all scholarradar-daily.timer
 ```
 
-安装脚本生成当前用户的三个 unit、验证语法、启动 Web 并检查健康端点，然后启用定时器。定时器在上海时间周一至周五 10:20 拉取最新 arXiv 发布批次，系统恢复运行后会补触发错过的时间点。已检查点化的发布批次可复用。使用 `loginctl show-user "$USER" -p Linger` 查看用户管理器是否会在退出登录后继续运行。WorkBuddy2API 也必须在同一时段可用。
+安装脚本验证并启动 Web 用户服务。打开站点「筛选设置」，启用自动运行并选择运行模式。新归档的开关默认关闭，默认时间是北京时间周一至周五 10:20。工作站和 Web 服务须在运行中，启动后优先续跑上次已中断的计划，否则补做最近一次已到期的工作日计划。同一归档的执行锁和槽位记录防止多个 Web worker 重复触发。遇到连续停机，补跑使用当前可取得的最新 arXiv 公告。更早的批次可以用已保存的快照按日补跑。
+
+全自动模式依次采集、推荐、粗读、精读、归纳和生成日报，默认预算为 30 篇前沿、20 篇历史和 2 篇精读。人工选读模式的定时任务只采集和推荐。推荐页可按论文版本批量粗读、精读、归纳、收藏、跳过和赞踩。跳过只影响选读。arXiv ID、arXiv 链接、DOI 和本地 PDF 可直接加入选读清单，人工阅读独立于自动配额。
+
+精读时可勾选纳入思想归纳，再从推荐页对所选结果启动归纳，或在「自动化流水线」按发布日期归纳该批次所有已勾选结果。人工模式下，未指定日期的归纳处理全部已勾选结果。日报读取现有结果，不调用 DSF。重复运行复用已落盘的粗读、精读和归纳结果。
+
+## 独立日任务与调度
+
+在仓库根目录使用仓库虚拟环境中的 Python。把 `WB2API_KEY`、可选的 `OPENALEX_API_KEY`、`HF_HUB_CACHE` 和 `SCHOLARRADAR_ROOT` 载入环境，并在 PATH 上提供 `codex` 和 `pdftotext`。使用与网站相同的归档目录和网关。
+
+```text
+Linux / macOS: .venv/bin/python -m scholarradar.automation
+Windows:       .venv\Scripts\python.exe -m scholarradar.automation
+```
+
+CLI 和站点共用日任务执行入口。CLI 的 `--stage` 可选 `collect`、`recommend`、`rough`、`deep`、`report`、`synthesize` 或默认 `auto`。`--date YYYY-MM-DD` 指定归档批次，`--resume` 恢复上次未完成的操作。退出码 `0` 包含完成、无公告或同一归档已有运行，`1` 表示部分完成，`2` 表示失败。stdout 的 JSON 包含状态和用量。
+
+从旧部署切换时先用隔离归档验证内置调度，再停用旧 timer 并启用站点的自动运行。如需回退，关闭站点自动运行，再用 `deploy/install.py --systemd-timer` 恢复原系统调度。
+
+```bash
+systemctl --user disable --now scholarradar-daily.timer
+```
 
 ## 运行与维护
 
 ```bash
-systemctl --user start --no-block scholarradar-daily.service
-systemctl --user status scholarradar-web.service scholarradar-daily.timer
-journalctl --user -u scholarradar-daily.service -n 100 --no-pager
+systemctl --user status scholarradar-web.service
+curl --fail --silent http://127.0.0.1:8765/api/schedule
 journalctl --user -u scholarradar-web.service -f
 ```
 
@@ -64,8 +83,8 @@ export HF_HUB_CACHE="${HF_HUB_CACHE:-$PWD/models/huggingface}"
 
 发布更新后，重新执行依赖安装、前端构建和 `deploy/install.py`。调整配置文件后，运行 `systemctl --user restart scholarradar-web.service`，下次启动的日任务会读取新配置。
 
-停用定时任务和 Web 服务时可执行以下命令。归档、设置和模型都可以直接用于下一次部署。
+停止 Web 服务会停止其内置调度。归档、设置和模型可直接用于下一次部署。
 
 ```bash
-systemctl --user disable --now scholarradar-daily.timer scholarradar-web.service
+systemctl --user disable --now scholarradar-web.service
 ```

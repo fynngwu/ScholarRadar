@@ -1,5 +1,6 @@
 """ScholarRadar's local FastAPI service and production frontend."""
 
+from contextlib import asynccontextmanager
 from datetime import date as CalendarDate
 import logging
 import os
@@ -11,13 +12,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from scholarradar.automation import claim_job, configured_root, execute_job, pipeline_status
 from scholarradar.catalog import compatible_day, find_papers, list_days, search_papers, sync_catalog
 from scholarradar.embeddings import index_for_preferences
+from scholarradar.fulltext import MAX_PDF_BYTES
 from scholarradar.pipeline import read_day
-from scholarradar.preferences import DEFAULT_USER, read_feedback, recommend, set_feedback, train_preferences
+from scholarradar.preferences import DEFAULT_USER, read_feedback, recommend, set_feedback, set_feedback_batch, train_preferences
 from scholarradar.settings import read_settings, save_settings
+from scholarradar import reading, scheduler
 
 
 LOGGER = logging.getLogger(__name__)
@@ -47,15 +51,52 @@ class Settings(StrictInput):
     weights: Weights
 
 
+class PaperRef(StrictInput):
+    paper_id: Annotated[str, Field(min_length=1, max_length=300)]
+    version: Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class BatchFeedback(StrictInput):
+    papers: Annotated[list[PaperRef], Field(min_length=1)]
+    vote: Annotated[int, Field(strict=True, ge=-1, le=1)]
+
+
 class PipelineRequest(StrictInput):
     date: CalendarDate | None = None
+    stage: Literal["auto", "collect", "recommend", "rough", "deep", "report", "synthesize"] = "auto"
+    papers: list[PaperRef] = Field(default_factory=list)
+    include_ideas: bool | None = None
+    resume: bool = False
+
+
+class Schedule(StrictInput):
+    enabled: bool
+    time: str
+    mode: Literal["auto", "manual"]
+
+
+class ReadingChoices(StrictInput):
+    papers: Annotated[list[PaperRef], Field(min_length=1)]
+    action: Literal["skip", "restore", "save", "unsave"]
+
+
+class Reference(StrictInput):
+    reference: Annotated[str, Field(min_length=1, max_length=500)]
+    depth: Literal["rough", "deep"]
+    include_ideas: bool = False
 
 
 def create_app(root=None, frontend=None):
     root = Path(root) if root is not None else configured_root()
     frontend = Path(frontend) if frontend is not None else FRONTEND
     database = root / "analysis.sqlite3"
-    service = FastAPI(title="ScholarRadar", version="1.0.0")
+
+    @asynccontextmanager
+    async def lifespan(_):
+        async with scheduler.polling(root):
+            yield
+
+    service = FastAPI(title="ScholarRadar", version="1.1.0", lifespan=lifespan)
     hosts = os.environ.get("SCHOLARRADAR_TRUSTED_HOSTS", "localhost,127.0.0.1,[::1],testserver").split(",")
     service.add_middleware(TrustedHostMiddleware, allowed_hosts=[host.strip() for host in hosts])
 
@@ -113,20 +154,45 @@ def create_app(root=None, frontend=None):
         paper_id = body.paper_id.strip()
         key = (paper_id, None)
         found = find_papers(sync_catalog(root), [key])
-        if key not in found:
+        paper = found.get(key) or next((row for row in (*reading.reading_list(root), *reading.ranked_papers(root))
+                                       if row["paper_id"] == paper_id), None)
+        if paper is None:
             raise HTTPException(404, "在归档中找不到这篇论文")
         result = set_feedback(database, DEFAULT_USER, paper_id, body.vote)
         try:
-            if body.vote:
-                index_for_preferences(database, [found[key]])
+            if body.vote and paper.get("abstract"):
+                index_for_preferences(database, [paper])
             training = train_preferences(database)
         except Exception as error:
             LOGGER.exception("Vote saved but preference training is pending")
             training = {"status": "pending", "error": type(error).__name__}
         return {**result, "training": training}
 
+    @service.put("/api/feedback/batch")
+    def batch_feedback(body: BatchFeedback):
+        try:
+            papers = reading.resolve_papers(root, [(item.paper_id, item.version) for item in body.papers])
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        changed = set(set_feedback_batch(database, DEFAULT_USER, [row["paper_id"] for row in papers], body.vote))
+        training = {"status": "unchanged"}
+        if changed:
+            try:
+                rows = [row for row in papers if row["paper_id"] in changed and row.get("abstract")]
+                if body.vote and rows:
+                    index_for_preferences(database, rows)
+                training = train_preferences(database)
+            except Exception as error:
+                LOGGER.exception("Batch votes saved but preference training is pending")
+                training = {"status": "pending", "error": type(error).__name__}
+        return {"changed": len(changed), "vote": body.vote, "training": training}
+
     @service.get("/api/recommendations")
     def recommendations(limit: Annotated[int, Query(ge=1, le=50)] = 20):
+        if scheduler.read_schedule(root)["mode"] == "manual" and (current := reading.ranked_papers(root)):
+            status = "personalized" if any("preference_probability" in paper for paper in current) else "fallback"
+            available = [row for row in reading.choices(root, current) if not row.get("skipped")]
+            return {"status": status, "papers": with_votes(available[:limit])}
         catalog = sync_catalog(root)
         ranked = recommend(database, limit=limit, catalog=catalog)
         if ranked["papers"]:
@@ -134,10 +200,10 @@ def create_app(root=None, frontend=None):
             scored = [{**sources[key], "preference_probability": row["probability"], "preference_score": row["score"]}
                       for row in ranked["papers"] if (key := (row["paper_id"], row["version"])) in sources]
             if scored:
-                return {"status": "personalized", "papers": with_votes(scored)}
+                return {"status": "personalized", "papers": with_votes(reading.choices(root, scored))}
         rated = [paper_id for paper_id, vote in read_feedback(database).items() if vote]
         candidates, _ = search_papers(catalog, limit=limit, exclude=rated)
-        return {"status": "fallback", "papers": with_votes(candidates)}
+        return {"status": "fallback", "papers": with_votes(reading.choices(root, candidates))}
 
     @service.get("/api/knowledge")
     def knowledge(q: Annotated[str, Query(max_length=300)] = ""):
@@ -171,14 +237,70 @@ def create_app(root=None, frontend=None):
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
+    @service.get("/api/schedule")
+    def schedule():
+        return {**scheduler.read_schedule(root), "last": scheduler.schedule_status(root)}
+
+    @service.put("/api/schedule")
+    def set_schedule(body: Schedule):
+        try:
+            return scheduler.update_schedule(root, body.model_dump())
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @service.get("/api/reading")
+    def reading_list():
+        return {"papers": with_votes(reading.selected_readings(root))}
+
+    @service.post("/api/reading/choices")
+    def set_choices(body: ReadingChoices):
+        try:
+            return reading.update_choices(root, [(item.paper_id, item.version) for item in body.papers], body.action)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @service.post("/api/reading/reference", status_code=201)
+    def add_reference(body: Reference):
+        try:
+            return reading.add_reference(root, body.reference, body.depth, body.include_ideas)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        except OSError as error:
+            raise HTTPException(502, "公开论文元数据暂时无法读取") from error
+
+    @service.post("/api/reading/pdf", status_code=201)
+    async def add_pdf(request: Request, title: Annotated[str, Query(max_length=300)],
+                      depth: Literal["rough", "deep"] = "deep", include_ideas: bool = False):
+        content = bytearray()
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > MAX_PDF_BYTES:
+                raise HTTPException(413, "PDF 最大为 32 MiB")
+            content.extend(chunk)
+        try:
+            return await run_in_threadpool(reading.add_pdf, root, bytes(content), title, depth, include_ideas)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        except FileNotFoundError as error:
+            raise HTTPException(503, "请安装 Poppler pdftotext") from error
+
     @service.get("/api/pipeline")
     def status():
         return pipeline_status(root)
 
     @service.post("/api/pipeline", status_code=202)
     def start(background: BackgroundTasks, body: PipelineRequest | None = None):
-        release = body.date.isoformat() if body and body.date else None
-        lock, state = claim_job(root, release)
+        body = body or PipelineRequest()
+        release = body.date.isoformat() if body.date else None
+        manual = scheduler.read_schedule(root)["mode"] == "manual"
+        if not body.resume and manual and body.stage in {"auto", "rough", "deep"} and not body.papers:
+            raise HTTPException(422, "请在推荐页选择论文并启动选读")
+        if body.papers and body.stage not in {"rough", "deep", "synthesize"}:
+            raise HTTPException(422, "仅粗读、精读和归纳接受论文选择")
+        try:
+            request = {**body.model_dump(exclude={"date", "resume"}), "manual": manual}
+            lock, state = claim_job(root, release, request=request, resume=body.resume)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
         if lock is None:
             raise HTTPException(409, "已有流水线正在运行")
         background.add_task(execute_job, root, lock, state)

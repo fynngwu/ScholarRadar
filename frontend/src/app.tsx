@@ -121,7 +121,10 @@ export function App() {
       case '/': return <Daily date="latest" votes={votes} />
       case '/archive': return <ArchivePage />
       case '/papers': return <Papers key={query} params={route.params} votes={votes} />
-      case '/recommendations': return <Recommendations votes={votes} refresh={feedbackRevision} />
+      case '/recommendations': return <Recommendations votes={votes} refresh={feedbackRevision} onVotes={(papers, vote) => {
+        setValues((current) => ({ ...current, ...Object.fromEntries(papers.map((paper) => [paper.paper_id, vote])) }))
+        setFeedbackRevision((revision) => revision + 1)
+      }} />
       case '/knowledge': return <Knowledge key={route.params.toString()} params={route.params} />
       case '/inspirations': return <Inspirations />
       case '/settings': return <SettingsPage />

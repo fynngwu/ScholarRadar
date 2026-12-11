@@ -2,6 +2,15 @@
 
 V1.0 已把 arXiv、OpenAlex、Codex 论文阅读、科研知识库和个性化推荐接入本机工作台。后续开发统一在 Ubuntu `research` 的 `main` 上进行。 [部署交接](HANDOFF.md)
 
+## V1.1 · T19 已完成
+
+- FastAPI 内置工作日调度、自动与人工模式、主动添加和独立阶段已在 Ubuntu 验收。真实批次完成 50 篇粗读、2 篇精读，网关记账 16.17 Credit。已完成批次的补跑新增 0 个 DSF 会话。 [T19 验收记录](experiments/t19/report-2026-12-11.md)
+
+## V1.1 后续验证
+
+- 新一期 Digest 发布后，复用冻结模型和既有阈值做前瞻留出。
+- 在新自然批次复测各阶段 Credit 和前沿 DOI 覆盖。阅读成本优化以保留现有阅读及引句核验要求为前提。macOS 和 Windows 待实机验证。
+
 ## Scholar Inbox 对齐与偏好迁移（已完成）
 
 - 三期真实 Digest 的 112 篇 arXiv 推荐全部进入对应公告窗口。GTE-Large + 256 维 PCA 的合计 Top-10 命中为 16/30，保留 1024 维和关键词基线用于复核。 [三期对齐报告](experiments/inbox-alignment/report-2026-12-10.md)
@@ -19,7 +28,6 @@ V1.0 已把 arXiv、OpenAlex、Codex 论文阅读、科研知识库和个性化�
 
 ## 后续个性化推荐
 
-1. **发布批次验收。** 跟踪下一期真实定时运行的候选覆盖、各阅读阶段的完成率和实际 Credit，检查历史候选补齐和续跑复用。
 2. **离线评估。** 冻结反馈后采集更多发布日作前瞻留出。用公开评价按用户和论文留出，比较 1024 维和 256 维 PCA，分别报告显式负例与随机负例表现。 [公开数据集](https://github.com/avg-dev/scholar_inbox_datasets)
 3. **冷启动与主动学习。** 以本人论文、熟悉作者的论文或手选论文作为初始正例。从决策边界附近及上方分层抽样，按反馈轮次测量排序变化。 [冷启动与主动学习](https://arxiv.org/html/2504.08385v1#S3.SS1.SSS2)
 4. **排序解释。** 展示内容偏好分和作者、机构及主题各自的贡献。 [当前配置](scholarradar/priority.json)

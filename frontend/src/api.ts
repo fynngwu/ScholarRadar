@@ -19,6 +19,12 @@ export interface Paper {
   selection?: string | null
   score?: number
   vote?: Vote
+  skipped?: boolean
+  saved?: boolean
+  depth?: 'rough' | 'deep'
+  include_ideas?: boolean
+  deep_run?: string
+  deep_result?: { ideas: { title: string; principle: string; evidence: Evidence[] }[] } | null
   reading?: {
     result?: { summary?: string; mechanism?: string; limitations?: string[]; evidence?: string[] }
   } | null
@@ -62,6 +68,7 @@ export interface Day extends ArchiveDay {
   report_markdown?: string
   analysis_configuration?: { model: string; reasoning_effort: string; harness: string }
   knowledge?: KnowledgeSummary
+  manual_readings?: Paper[]
 }
 
 export interface Evidence {
@@ -110,6 +117,13 @@ export interface Settings {
   weights: { relevance: number; institution: number; history: number }
 }
 
+export interface Schedule {
+  enabled: boolean
+  time: string
+  mode: 'auto' | 'manual'
+  last?: { slot: string; status: string; finished_at?: string } | null
+}
+
 export interface Pipeline {
   running: boolean
   status: string
@@ -119,6 +133,8 @@ export interface Pipeline {
   publication_date?: string
   error?: string
   summary?: {
+    chosen?: number
+    completed?: number
     warnings?: string[]
     usage?: { sessions: number; input_tokens?: number; cached_input_tokens?: number; output_tokens?: number }
   }
@@ -141,10 +157,10 @@ class RequestError extends Error {
 }
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    ...options,
-    headers: { Accept: 'application/json', ...(options?.body ? { 'Content-Type': 'application/json' } : {}) },
-  })
+  const headers = new Headers(options?.headers)
+  headers.set('Accept', 'application/json')
+  if (options?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  const response = await fetch(`/api${path}`, { ...options, headers })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const detail = body?.detail

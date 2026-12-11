@@ -3,7 +3,6 @@
 import argparse
 from contextlib import contextmanager
 from datetime import date
-import fcntl
 from html import escape
 import json
 from pathlib import Path
@@ -12,17 +11,23 @@ from tempfile import NamedTemporaryFile
 from xml.etree.ElementTree import ParseError
 
 from scholarradar.batch import (
-    DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, Paper, completed_paper_ids, run_batch,
+    DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, STOP_ERRORS, Paper, completed_paper_ids, run_batch,
 )
 from scholarradar.daily import add_atom, collect, fetch_atom, require_submission_dates
 from scholarradar.embeddings import index_for_preferences
 from scholarradar.historical import identity, select_historical, title_key
+from scholarradar.knowledge import knowledge_status, read_deep, synthesize_day
+from scholarradar.locks import try_lock
 from scholarradar.metadata import ID, fetch_openalex
 from scholarradar.prefilter import CONFIG, rank
 from scholarradar.preferences import load_model
 
 
 ARCHIVE_ROOT = Path("data/archive")
+
+
+def latest_checkpoint(root, name):
+    return max((path.parent.name for path in root.glob(f"????-??-??/{name}")), default=None)
 
 
 def _read(path):
@@ -55,15 +60,15 @@ def _checkpoint(path, compute):
 @contextmanager
 def _locked_archive(root):
     root.mkdir(parents=True, exist_ok=True)
-    with (root / ".lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise ValueError("This archive already has an active daily run") from error
+    lock = try_lock(root / ".lock")
+    if lock is None:
+        raise ValueError("This archive already has an active daily run")
+    with lock:
         yield
 
 
-def _source(root, day, config_path, rss_dir, daily_file):
+def collect_day(root, day, config_path, rss_dir, daily_file):
+    day = date.fromisoformat(day).isoformat() if day else None
     if day and (checkpoint := root / day / "source.json").exists():
         return checkpoint.parent, _read(checkpoint)
 
@@ -104,7 +109,7 @@ def _enrich_and_rank(source, config, openalex_path, database, prepare_preference
     return {"papers": papers, "openalex": openalex, "selection": ranked}
 
 
-def _snapshot(source, metadata, historical, analysis):
+def _snapshot(source, metadata, historical, analysis, skipped=()):
     ranked = metadata["selection"]
     originals = {}
     for paper in metadata["papers"]:
@@ -117,21 +122,26 @@ def _snapshot(source, metadata, historical, analysis):
         original = originals[paper_id, int(version)]
         reading = results.get(paper_id)
         papers.append({**original, **row, "url": f"https://arxiv.org/abs/{paper_id}v{version}",
-                       "reading_status": reading["status"] if reading else "not_selected",
+                       "reading_status": (reading["status"] if reading else
+                                          "skipped" if (paper_id, str(version)) in skipped else "not_selected"),
                        "reading": reading})
         result = reading["result"] if reading else None
         if (result and result["mechanism"] and result["evidence"] and len(picks) < 5
                 and (row["selection"] == "relevance" or row.get("matched_mechanisms"))):
             picks.append(paper_id)
 
-    historical_papers = [{**row, "reading_status": results[row["paper_id"]]["status"],
-                          "reading": results[row["paper_id"]]} for row in historical["papers"]]
+    historical_papers = []
+    for row in historical["papers"]:
+        reading = results.get(row["paper_id"])
+        historical_papers.append({**row, "reading_status": reading["status"] if reading else "skipped",
+                                  "reading": reading})
     return {
         "schema_version": 2,
         "publication_date": source["publication_date"], "feeds": source["feeds"],
         "analysis_configuration": {"model": MODEL, "reasoning_effort": REASONING_EFFORT, "harness": "codex"},
         "statistics": {
             "reading_budget": ranked["reading_budget"], "historical_selected": len(historical_papers),
+            "historical_shortfall": _historical_shortfall(historical, ranked["reading_budget"]["historical"]),
             "frontier_completed": sum(paper["reading_status"] == "completed" for paper in papers),
             "historical_completed": sum(row["reading_status"] == "completed" for row in historical_papers),
             "historical_counts": historical["counts"],
@@ -197,10 +207,65 @@ def render_report(day):
                       f"完成精读 {knowledge['deep_completed']}/{knowledge['selected']} 篇。"
                       f"新增思想 {knowledge['ideas_added']} 条，更新 {knowledge['ideas_updated']} 条，"
                       f"新增研究假设 {knowledge['inspirations_added']} 条。", ""])
+    if selected := day.get("manual_readings"):
+        lines.extend(["## 人工选读", ""])
+        for paper in selected:
+            result = (paper.get("reading") or {}).get("result") or {}
+            lines.append(f"- **{_inline(paper['title'])}**" +
+                         (f" · {_inline(result['summary'])}" if result.get("summary") else ""))
+            for idea in (paper.get("deep_result") or {}).get("ideas", []):
+                lines.append(f"  - {_inline(idea['title'])} · {_inline(idea['principle'])}")
+        lines.append("")
     return "\n".join(lines)
 
 
-def _discover(root, config, *, budget, cutoff, frontier=(), refresh=True):
+def rough_checkpoint(directory):
+    paths = (directory / name for name in ("rough.json", "day.json"))
+    path = max((path for path in paths if path.is_file()), key=lambda path: path.stat().st_mtime_ns, default=None)
+    return _read(path) if path else None
+
+
+def publish_day(root, release, *, skipped=()):
+    from scholarradar.reading import selected_readings
+
+    manual = [row for row in selected_readings(root, release)
+              if row.get("deep_result") or (row.get("reading") or {}).get("result")]
+    if release is None:
+        release = max((row["publication_date"] for row in manual), default=None)
+        manual = [row for row in manual if row["publication_date"] == release]
+    if not release:
+        raise ValueError("请先完成推荐筛选或人工阅读")
+    directory = root / release
+    day = rough_checkpoint(directory)
+    if (day is None or day.get("manual_only")) and (directory / "historical-selection.json").is_file():
+        source = _read(directory / "source.json")
+        metadata = _read(directory / "metadata.json")
+        historical = _read(directory / "historical-selection.json")
+        day = _rough_snapshot(root, source, metadata, historical, skipped, cached_only=True)
+    if day is None:
+        if not manual:
+            raise ValueError("请先完成推荐筛选或人工阅读")
+        day = {"publication_date": release, "papers": [], "historical_papers": [], "featured_paper_ids": [],
+               "statistics": dict.fromkeys(("candidates", "selected", "exploration", "frontier_completed",
+                                           "historical_completed", "historical_selected", "featured_count",
+                                           "completed_count"), 0)}
+        day["statistics"].update(reading_budget={"frontier": 0, "historical": 0, "total": 0}, pending_paper_ids=[])
+        day["manual_only"] = True
+    if knowledge := knowledge_status(root, release):
+        day["knowledge"] = knowledge
+    day["manual_readings"] = manual
+    directory.mkdir(parents=True, exist_ok=True)
+    day["report_markdown"] = render_report(day)
+    _save(directory / "day.json", day)
+    _write(directory / "report.md", day["report_markdown"])
+    return day
+
+
+def _historical_shortfall(historical, budget):
+    return max(0, min(budget, sum(historical.get("quotas", {}).values())) - len(historical["papers"]))
+
+
+def _discover(root, config, *, budget, cutoff, frontier=(), refresh=True, existing=(), fill_quota=False):
     completed = completed_paper_ids(root / "analysis.sqlite3")
     featured = []
     for path in sorted(root.glob("????-??-??/day.json"), reverse=True):
@@ -214,93 +279,95 @@ def _discover(root, config, *, budget, cutoff, frontier=(), refresh=True):
     excluded = {value for paper in frontier for value in (paper["paper_id"], title_key(paper["title"]))}
     return select_historical(root / "historical.sqlite3", config, budget=budget, cutoff=cutoff,
                              excluded=excluded, completed=completed, featured=list(dict.fromkeys(featured))[:8],
-                             refresh=refresh)
+                             refresh=refresh, existing=existing, fill_quota=fill_quota)
+
+
+def recommend_day(root, directory, source, *, openalex_path=None, history_cache_only=False,
+                  prepare_preferences=None, backfill_history=False, allow_history_shortfall=False):
+    config, listing = source["config"], source["listing"]
+    metadata = _checkpoint(directory / "metadata.json", lambda: _enrich_and_rank(
+        listing, config, openalex_path, root / "analysis.sqlite3", prepare_preferences,
+    ))
+    budget = metadata["selection"]["reading_budget"]["historical"]
+    path = directory / "historical-selection.json"
+    previous = _read(path) if path.exists() else None
+    if previous is not None and not (backfill_history and _historical_shortfall(previous, budget)):
+        return metadata, previous
+
+    history = _discover(root, config, budget=budget, cutoff=directory.name, frontier=metadata["papers"],
+                        refresh=not history_cache_only, existing=previous["papers"] if previous else (),
+                        fill_quota=backfill_history)
+    if history["errors"] and _historical_shortfall(history, budget) and not allow_history_shortfall:
+        raise OSError(f"OpenAlex refresh incomplete ({history['errors'][0]}); retry or use --history-cache-only")
+    if previous is not None:
+        history["errors"] = [*previous["errors"], *(error for error in history["errors"] if error not in previous["errors"])]
+        history["analysis_started"] = previous.get("analysis_started", False)
+    _save(path, history)
+    return metadata, history
+
+
+def recommendation_summary(release, metadata, historical):
+    selection = metadata["selection"]
+    return {"publication_date": release, "reading_budget": selection["reading_budget"],
+            "frontier_selected": sum(map(len, selection["batches"])),
+            "historical_selected": len(historical["papers"]), "historical": historical}
+
+
+def _rough_snapshot(root, source, metadata, historical, skipped, **options):
+    frontier = [paper for group in metadata["selection"]["batches"] for paper in group]
+    historical_inputs = [{key: paper[key] for key in ("paper_id", "version", "title", "abstract")}
+                         for paper in historical["papers"]]
+    papers = [Paper(**paper) for paper in (*frontier, *historical_inputs)
+              if (paper["paper_id"], str(paper["version"])) not in skipped]
+    analysis = run_batch(papers, root / "analysis.sqlite3", **options)
+    return _snapshot(source["listing"], metadata, historical, analysis, skipped)
+
+
+def rough_day(root, directory, source, metadata, historical, *, backfill_history=False, skipped=(), **options):
+    previous = rough_checkpoint(directory)
+    if previous and not previous["statistics"]["pending_paper_ids"] and not previous.get("manual_only"):
+        if not backfill_history or len(historical["papers"]) <= len(previous.get("historical_papers", [])):
+            return previous
+    if not historical.get("analysis_started"):
+        completed = completed_paper_ids(root / "analysis.sqlite3")
+        if any(completed.intersection(row["aliases"]) for row in historical["papers"]):
+            historical = _discover(root, source["config"], budget=metadata["selection"]["reading_budget"]["historical"],
+                                   cutoff=directory.name, frontier=metadata["papers"], refresh=False,
+                                   fill_quota=backfill_history)
+        historical["analysis_started"] = True
+        _save(directory / "historical-selection.json", historical)
+    snapshot = _rough_snapshot(root, source, metadata, historical, skipped, **options)
+    _save(directory / "rough.json", snapshot)
+    return snapshot
 
 
 def run_day(root=ARCHIVE_ROOT, *, publication_date=None, config_path=CONFIG, rss_dir=None,
             daily_file=None, openalex_path=None, batch_size=DEFAULT_BATCH_SIZE, timeout=DEFAULT_TIMEOUT,
             plan_only=False, history_cache_only=False, prepare_preferences=None, retry_limit=None,
-            on_progress=None, finalize=None, backfill_history=False, allow_history_shortfall=False):
-    """Freeze a release day's inputs and resume from the last saved stage."""
-    day = date.fromisoformat(publication_date).isoformat() if publication_date else None
+            on_progress=None, backfill_history=False, allow_history_shortfall=False, skipped=(), deep_limit=0):
+    """Run the release stages in order, reusing their checkpoints."""
     root = Path(root)
+    progress = on_progress or (lambda *_: None)
     with _locked_archive(root):
-        directory, source = _source(root, day, config_path, rss_dir, daily_file)
-        day = source["listing"]["publication_date"]
-        snapshot_path = directory / "day.json"
-        report_path = directory / "report.md"
-
-        def publish(snapshot):
-            if finalize is not None and not snapshot["statistics"]["pending_paper_ids"]:
-                finalized = finalize(snapshot)
-                finalized["report_markdown"] = render_report(finalized)
-                if finalized != snapshot:
-                    _save(snapshot_path, finalized)
-                    _write(report_path, finalized["report_markdown"])
-                return finalized
-            return snapshot
-
-        completed_day = False
-        missing_history = False
-        if snapshot_path.exists():
-            previous = _read(snapshot_path)
-            completed_day = not previous["statistics"]["pending_paper_ids"]
-            missing_history = (backfill_history and "historical_papers" not in previous
-                               and source["config"]["historical_budget"] > 0)
-            if completed_day and not plan_only and not missing_history:
-                report = previous["report_markdown"]
-                if not report_path.exists() or report_path.read_text(encoding="utf-8") != report:
-                    _write(report_path, report)
-                return publish(previous)
-
-        config = source["config"]
-        listing = source["listing"]
-        metadata = _checkpoint(directory / "metadata.json", lambda: _enrich_and_rank(
-            listing, config, openalex_path, root / "analysis.sqlite3", prepare_preferences,
-        ))
-        selection = metadata["selection"]
-        budget = selection["reading_budget"]["historical"]
-        day = listing["publication_date"]
-        historical_path = directory / "historical-selection.json"
-        if on_progress is not None:
-            on_progress("historical", day)
-
-        def refresh_historical():
-            history = _discover(root, config, budget=budget, cutoff=day, frontier=metadata["papers"],
-                                refresh=not history_cache_only)
-            intended = min(budget, sum(history["quotas"].values()))
-            if history["errors"] and len(history["papers"]) < intended and not allow_history_shortfall:
-                raise OSError(f"OpenAlex refresh incomplete ({history['errors'][0]}); retry or use --history-cache-only")
-            return history
-
-        if completed_day and not historical_path.exists() and not missing_history:
-            historical = {"papers": [], "counts": {}, "errors": []}
-        else:
-            historical = _checkpoint(historical_path, refresh_historical)
-        frontier = [paper for group in selection["batches"] for paper in group]
+        directory, source = collect_day(root, publication_date, config_path, rss_dir, daily_file)
+        release = directory.name
+        progress("historical", release)
+        metadata, historical = recommend_day(root, directory, source, openalex_path=openalex_path,
+                                            history_cache_only=history_cache_only, prepare_preferences=prepare_preferences,
+                                            backfill_history=backfill_history, allow_history_shortfall=allow_history_shortfall)
         if plan_only:
-            return {"publication_date": day, "reading_budget": selection["reading_budget"],
-                    "frontier_selected": len(frontier), "historical_selected": len(historical["papers"]),
-                    "historical": historical}
-        if not historical.get("analysis_started"):
-            completed = completed_paper_ids(root / "analysis.sqlite3")
-            if any(completed.intersection(row["aliases"]) for row in historical["papers"]):
-                historical = _discover(root, config, budget=budget, cutoff=day, frontier=metadata["papers"],
-                                       refresh=False)
-            historical["analysis_started"] = True
-            _save(historical_path, historical)
-        historical_inputs = [{key: paper[key] for key in ("paper_id", "version", "title", "abstract")}
-                             for paper in historical["papers"]]
-        papers = [Paper(**paper) for paper in (*frontier, *historical_inputs)]
-        if on_progress is not None:
-            on_progress("rough_reading", day)
-        options = {"retry_limit": retry_limit} if retry_limit is not None else {}
-        analysis = run_batch(papers, root / "analysis.sqlite3", batch_size=batch_size, timeout=timeout, **options)
-        snapshot = _snapshot(listing, metadata, historical, analysis)
-        snapshot["report_markdown"] = render_report(snapshot)
-        _save(snapshot_path, snapshot)
-        _write(report_path, snapshot["report_markdown"])
-        return publish(snapshot)
+            return recommendation_summary(release, metadata, historical)
+        progress("rough_reading", release)
+        day = rough_day(root, directory, source, metadata, historical, backfill_history=backfill_history,
+                        skipped=skipped, batch_size=batch_size, timeout=timeout, retry_limit=retry_limit)
+        if deep_limit and not day["statistics"]["pending_paper_ids"]:
+            progress("deep", release)
+            knowledge = read_deep(root, day, deep_limit=deep_limit, timeout=timeout)
+            if not any(error["code"] in STOP_ERRORS for error in knowledge["errors"]):
+                progress("synthesize", release)
+                synthesize_day(root, day, deep_limit=deep_limit, timeout=timeout)
+        progress("report", release)
+        return publish_day(root, release)
 
 
 def read_day(root, publication_date):

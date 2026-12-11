@@ -5,7 +5,6 @@ from collections import Counter
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-import fcntl
 from hashlib import sha256
 import json
 import math
@@ -18,6 +17,8 @@ from tempfile import TemporaryDirectory
 import time
 
 from jsonschema import Draft202012Validator, SchemaError
+
+from scholarradar.locks import try_lock
 
 
 MODEL = "cn:deepseek-v4.1-flash"
@@ -73,6 +74,7 @@ ENV_NAMES = {
     "HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "CODEX_HOME",
     "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME",
     "XDG_RUNTIME_DIR", "SSL_CERT_FILE", "SSL_CERT_DIR", KEY_ENV,
+    "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP",
 }
 USAGE_FIELDS = (
     "input_tokens", "output_tokens", "cached_input_tokens",
@@ -379,15 +381,13 @@ def _run_codex(papers, configuration, validator, report, timeout, *, accept_resu
 def _locked_store(database):
     database = Path(database).resolve()
     database.parent.mkdir(parents=True, exist_ok=True)
-    with database.with_name(database.name + ".lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise ValueError("This database already has an active batch") from error
-        with closing(sqlite3.connect(database)) as store:
-            store.execute("PRAGMA foreign_keys = ON")
-            store.executescript(DATABASE_SCHEMA)
-            yield store
+    lock = try_lock(database.with_name(database.name + ".lock"))
+    if lock is None:
+        raise ValueError("This database already has an active batch")
+    with lock, closing(sqlite3.connect(database)) as store:
+        store.execute("PRAGMA foreign_keys = ON")
+        store.executescript(DATABASE_SCHEMA)
+        yield store
 
 
 def _recover_interrupted(store):
@@ -402,7 +402,7 @@ def _recover_interrupted(store):
 def run_batch(
     papers: list[Paper], database: Path, *, task: str = DEFAULT_TASK,
     result_schema: dict | None = None, batch_size: int = DEFAULT_BATCH_SIZE,
-    timeout: float = DEFAULT_TIMEOUT, accept_result=None, retry_limit: int | None = None,
+    timeout: float = DEFAULT_TIMEOUT, accept_result=None, retry_limit: int | None = None, cached_only=False,
 ) -> dict:
     """Read serial groups in fresh Codex sessions and checkpoint valid papers.
 
@@ -466,7 +466,7 @@ def run_batch(
         # An interrupted run may have checkpointed a partial reply before the
         # retry phase. Send those pending IDs individually when resuming.
         prior_failures = {}
-        if pending:
+        if pending and not cached_only:
             prior_failures = dict(store.execute("""
                 SELECT json_extract(paper.value, '$.cache_key'), COUNT(*)
                 FROM batch_calls, json_each(requested) AS paper
@@ -478,7 +478,8 @@ def run_batch(
                 GROUP BY json_extract(paper.value, '$.cache_key')
             """, (_json(sorted(STOP_ERRORS)),)))
         retry = [paper for paper in pending if entries[paper.paper_id]["cache_key"] in prior_failures]
-        fresh = [paper for paper in pending if entries[paper.paper_id]["cache_key"] not in prior_failures]
+        fresh = ([] if cached_only else
+                 [paper for paper in pending if entries[paper.paper_id]["cache_key"] not in prior_failures])
 
         def process(group, phase):
             paper_ids = [paper.paper_id for paper in group]

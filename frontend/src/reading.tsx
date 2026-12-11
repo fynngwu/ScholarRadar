@@ -2,8 +2,8 @@ import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Calendar, Ch
 import { Button, Card } from '@heroui/react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { ArchiveDay, Day, Paper, Statistics } from './api'
-import { useResource } from './api'
+import type { ArchiveDay, Day, Paper, Pipeline, Statistics, Vote } from './api'
+import { api, messageFor, useResource } from './api'
 import { Empty, formatDate, formatNumber, Link, PageHeader, PaperCard, Result, SectionHeading, Status, Tag } from './components'
 import type { Icon, Votes } from './components'
 import { go } from './navigation'
@@ -97,6 +97,10 @@ function DailyReport({ day, votes }: { day: Day; votes: Votes }) {
       </section>
       <ReadingOverview day={day} />
     </div>
+    {!!day.manual_readings?.length && <section className="stack" aria-label="人工选读">
+      <SectionHeading title="人工选读" note={`共 ${day.manual_readings.length} 篇`} />
+      {day.manual_readings.map((paper) => <PaperCard key={`${paper.paper_id}v${paper.version}`} paper={paper} votes={votes} />)}
+    </section>}
   </>
 }
 
@@ -178,17 +182,172 @@ export function Papers({ params, votes }: { params: URLSearchParams; votes: Vote
   </>
 }
 
-export function Recommendations({ votes, refresh }: { votes: Votes; refresh: number }) {
+function AddPaper({ added }: { added: (paper: Paper) => void }) {
+  const [reference, setReference] = useState('')
+  const [pdf, setPdf] = useState<File | null>(null)
+  const [depth, setDepth] = useState<'rough' | 'deep'>('rough')
+  const [includeIdeas, setIncludeIdeas] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    setError('')
+    setBusy(true)
+    try {
+      const paper = pdf
+        ? await api<Paper>(`/reading/pdf?${new URLSearchParams({ title: pdf.name.replace(/\.pdf$/i, '').slice(0, 300),
+            depth, include_ideas: String(includeIdeas) })}`, { method: 'POST', body: pdf, headers: { 'Content-Type': 'application/pdf' } })
+        : await api<Paper>('/reading/reference', { method: 'POST', body: JSON.stringify({ reference, depth, include_ideas: includeIdeas }) })
+      form.reset()
+      setReference('')
+      setPdf(null)
+      added(paper)
+    } catch (cause) {
+      setError(messageFor(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <Card className="surface operations-card">
+    <h2>主动添加论文</h2>
+    <form className="form-stack" onSubmit={submit}>
+      <label className="control"><span>arXiv ID、链接或 DOI</span><input maxLength={500} value={reference}
+        onChange={(event) => setReference(event.target.value)} disabled={!!pdf || busy} /></label>
+      <label className="control"><span>本地 PDF</span><input type="file" accept=".pdf,application/pdf"
+        onChange={(event) => setPdf(event.target.files?.[0] ?? null)} disabled={busy} /></label>
+      <label className="control"><span>阅读深度</span><select value={depth}
+        onChange={(event) => setDepth(event.target.value === 'deep' ? 'deep' : 'rough')}>
+        <option value="rough">粗读</option><option value="deep">全文精读</option>
+      </select></label>
+      <label><input type="checkbox" checked={includeIdeas} onChange={(event) => setIncludeIdeas(event.target.checked)} /> 精读后纳入思想归纳</label>
+      {error && <p className="error-alert" role="alert">{error}</p>}
+      <div><Button type="submit" isDisabled={busy || (!pdf && !reference.trim())}>{busy ? '正在添加…' : '添加到选读清单'}</Button></div>
+    </form>
+  </Card>
+}
+
+function ref(paper: Paper) {
+  return { paper_id: paper.paper_id, version: String(paper.version) }
+}
+
+function paperKey(paper: Paper) {
+  return JSON.stringify(ref(paper))
+}
+
+type ReadingAction = 'rough' | 'deep' | 'synthesize' | 'skip' | 'restore' | 'save' | 'unsave'
+
+export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; refresh: number; onVotes: (papers: Paper[], vote: Vote) => void }) {
   const resource = useResource<{ status: string; papers: Paper[] }>(`/recommendations${refresh ? `?revision=${refresh}` : ''}`)
+  const library = useResource<{ papers: Paper[] }>('/reading', 5000)
+  const pipeline = useResource<Pipeline>('/pipeline', 5000)
+  const [selected, setSelected] = useState<Record<string, Paper>>({})
+  const [includeIdeas, setIncludeIdeas] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const items = Object.values(selected)
+
+  async function act(action: ReadingAction, papers = items, ideas = includeIdeas) {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    const start = action === 'rough' || action === 'deep' || action === 'synthesize'
+    try {
+      await api(start ? '/pipeline' : '/reading/choices', { method: 'POST', body: JSON.stringify(start
+        ? { stage: action, papers: papers.map(ref), ...(action === 'deep' ? { include_ideas: ideas } : {}) }
+        : { action, papers: papers.map(ref) }) })
+      setMessage(action === 'synthesize' ? '思想归纳已启动。' : start ? '选读已启动。' : '选读清单已更新。')
+      setSelected({})
+      resource.reload()
+      library.reload()
+      pipeline.reload()
+    } catch (cause) {
+      setError(messageFor(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function rate(vote: Vote) {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await api('/feedback/batch', { method: 'PUT', body: JSON.stringify({ papers: items.map(ref), vote }) })
+      onVotes(items, vote)
+      setSelected({})
+      setMessage('所选论文的评价已保存。')
+      library.reload()
+    } catch (cause) {
+      setError(messageFor(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function toggle(paper: Paper, checked: boolean) {
+    const key = paperKey(paper)
+    setSelected((previous) => {
+      const result = { ...previous }
+      if (checked) result[key] = paper
+      else delete result[key]
+      return result
+    })
+  }
+
+  const controls = (paper: Paper) => <label className="paper-select">
+    <input type="checkbox" aria-label={`选择 ${paper.title}`} checked={!!selected[paperKey(paper)]}
+      onChange={(event) => toggle(paper, event.target.checked)} />
+    <span>选择</span>
+    {paper.saved && <Tag>已收藏</Tag>}{paper.skipped && <Tag>已跳过</Tag>}
+  </label>
   return <>
-    <PageHeader title="个性化推荐">使用论文向量和阅读反馈为你排序。</PageHeader>
+    <PageHeader title="个性化推荐" actions={<Link className="button-link" href="/pipeline">运行进度 <ArrowRight aria-hidden="true" /></Link>}>
+      选择要阅读的论文。收藏和跳过可在选读清单中修改。
+    </PageHeader>
+    <AddPaper added={(paper) => { toggle(paper, true); library.reload(); setMessage('已加入选读清单。') }} />
+    <Card className="surface operations-card" aria-label="批量选读">
+      <h2>已选 {items.length} 篇</h2>
+      <label><input type="checkbox" checked={includeIdeas} onChange={(event) => setIncludeIdeas(event.target.checked)} /> 精读结果纳入思想归纳</label>
+      <div className="form-actions">
+        <Button isDisabled={!items.length || busy || pipeline.data?.running} onPress={() => void act('rough')}>立即粗读</Button>
+        <Button isDisabled={!items.length || busy || pipeline.data?.running} onPress={() => void act('deep')}>立即精读</Button>
+        <Button isDisabled={busy || pipeline.data?.running || !items.some((paper) => paper.include_ideas && paper.deep_run && !paper.skipped)}
+          onPress={() => void act('synthesize')}>归纳所选精读</Button>
+        {([['save', '收藏'], ['skip', '跳过'], ['restore', '取消跳过'], ['unsave', '取消收藏']] as const).map(([action, label]) =>
+          <Button key={action} variant="outline" isDisabled={!items.length || busy} onPress={() => void act(action)}>{label}</Button>)}
+        <Button variant="outline" isDisabled={!items.length || busy} onPress={() => void rate(1)}>批量点赞</Button>
+        <Button variant="outline" isDisabled={!items.length || busy} onPress={() => void rate(-1)}>批量点踩</Button>
+        <Button variant="ghost" isDisabled={!items.length} onPress={() => setSelected({})}>清空选择</Button>
+      </div>
+      {message && <p className="success" role="status">{message}</p>}
+      {error && <p className="error-alert" role="alert">{error}</p>}
+    </Card>
+    <Result resource={library}>{({ papers }) => !!papers.length && <section className="stack" aria-label="选读清单">
+      <SectionHeading title="选读清单" note={`${papers.length} 篇`} />
+      {papers.map((paper) => <article className="stack" key={paperKey(paper)}>
+        <div className="form-actions">{controls(paper)}
+          <Button variant="outline" isDisabled={paper.skipped || busy || pipeline.data?.running}
+            onPress={() => void act(paper.depth ?? 'rough', [paper], paper.include_ideas ?? false)}>立即阅读</Button>
+        </div>
+        <PaperCard paper={paper} votes={votes} />
+        {!!paper.deep_result && <details className="surface operations-card"><summary>全文精读结果</summary>
+          {paper.deep_result.ideas.map((idea) => <div key={idea.title}><h3>{idea.title}</h3><p>{idea.principle}</p>
+            {idea.evidence.map((entry) => <blockquote key={entry.quote}>第 {entry.page} 页 · {entry.quote}</blockquote>)}
+          </div>)}
+        </details>}
+      </article>)}
+    </section>}</Result>
     <Result resource={resource}>{({ status, papers }) => <>
       <Card className="surface recommendation-note">
         <div className="metric-icon purple"><Sparkles aria-hidden="true" /></div>
         <div><h2>{status === 'personalized' ? '个性化模型已启用' : '当前按默认优先级推荐'}</h2>
           <p>{status === 'personalized' ? '对论文点赞或点踩，更新后续推荐。' : '在已有向量的论文中评价至少两篇（含至少一篇点赞），即可开始学习你的偏好。'}</p></div>
       </Card>
-      {papers.length ? <div className="stack">{papers.map((paper) => <PaperCard key={`${paper.paper_id}v${paper.version}`} paper={paper} votes={votes} />)}</div>
+      {papers.length ? <div className="stack">{papers.map((paper) => <article className="stack" key={paperKey(paper)}>
+        {controls(paper)}<PaperCard paper={paper} votes={votes} />
+      </article>)}</div>
         : <Empty icon={Sparkles} title="暂无可推荐的论文"><Link className="text-link" href="/papers">浏览论文 <ArrowRight aria-hidden="true" /></Link></Empty>}
     </>}</Result>
   </>

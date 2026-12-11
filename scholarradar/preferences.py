@@ -89,21 +89,28 @@ def _read_store(database):
 def set_feedback(database, user_id, paper_id, vote):
     """Persist +1, -1, or 0 (cancel) and invalidate the model on real changes."""
     paper_id = _paper_id(paper_id)
+    changed = bool(set_feedback_batch(database, user_id, [paper_id], vote))
+    return {"user_id": user_id, "paper_id": paper_id, "vote": vote, "changed": changed}
+
+
+def set_feedback_batch(database, user_id, paper_ids, vote):
+    """Apply one rating to the selected papers in a single transaction."""
     if not user_id.strip() or type(vote) is not int or vote not in (-1, 0, 1):
         raise ValueError("A user ID and a vote of -1, 0 or 1 are required")
+    paper_ids = list(dict.fromkeys(map(_paper_id, paper_ids)))
     with closing(_write_store(database)) as store:
         store.executescript(SCHEMA)
         with store:
             store.execute("BEGIN IMMEDIATE")
-            current = _feedback(store, user_id).get(paper_id, 0)
-            changed = current != vote
+            current = _feedback(store, user_id)
+            changed = [paper_id for paper_id in paper_ids if current.get(paper_id, 0) != vote]
             if changed:
-                store.execute("""
+                store.executemany("""
                     INSERT INTO paper_feedback VALUES (?, ?, ?)
                     ON CONFLICT (user_id, paper_id) DO UPDATE SET vote = excluded.vote
-                """, (user_id, paper_id, vote))
+                """, ((user_id, paper_id, vote) for paper_id in changed))
                 store.execute("DELETE FROM preference_models WHERE user_id = ?", (user_id,))
-    return {"user_id": user_id, "paper_id": paper_id, "vote": vote, "changed": changed}
+    return changed
 
 
 def _feedback(store, user_id):

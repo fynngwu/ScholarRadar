@@ -201,7 +201,7 @@ def _refresh(store, pool, options, featured_ids, completed, errors):
                 store.execute("INSERT OR IGNORE INTO expanded VALUES (?)", (work_id,))
 
 
-def _select(pool, config, options, quotas, *, budget, cutoff, excluded):
+def _select(pool, config, options, quotas, *, budget, cutoff, excluded, existing, fill_quota):
     topics = _topic_patterns(config["topics"])
     mechanisms = _topic_patterns(config.get("exploration_mechanisms", {}))
     transfer_options = options.get("transfer_searches", TRANSFER_SEARCHES)
@@ -245,9 +245,12 @@ def _select(pool, config, options, quotas, *, budget, cutoff, excluded):
                                       "score": round(.43 * percentile + .22 * influence + .20 * novelty
                                                      + .15 * bool(signals), 4)})
 
-    selected = []
+    selected = list(existing)
     occupied = set(excluded)
     counts = dict.fromkeys(QUOTAS, 0)
+    for row in existing:
+        occupied.update(row["aliases"])
+        counts[row["selection"]] += 1
     # Reserve traceable graph members before the broader impact shortlist.
     for lane in ("classic", "citation", "impact", "transfer"):
         rows = sorted((row for row in lanes[lane] if not occupied.intersection(row["aliases"])),
@@ -274,11 +277,24 @@ def _select(pool, config, options, quotas, *, budget, cutoff, excluded):
             selected.append({**row, "selection": lane})
             occupied.update(row["aliases"])
             counts[lane] += 1
+    if fill_quota and len(selected) < (target := min(budget, sum(quotas.values()))):
+        # Exhausted lanes lend their slots to candidates that qualify for other enabled lanes.
+        reserves = sorted(((lane, row) for lane, rows in lanes.items() if quotas[lane] for row in rows),
+                          key=lambda pair: (-pair[1]["score"], pair[1]["work_id"], pair[0]))
+        for lane, row in reserves:
+            if occupied.intersection(row["aliases"]):
+                continue
+            selected.append({**row, "selection": lane})
+            occupied.update(row["aliases"])
+            counts[lane] += 1
+            if len(selected) == target:
+                break
     return {"candidates": {lane: len(rows) for lane, rows in lanes.items()}, "quotas": quotas,
             "counts": counts, "papers": selected, "pool_size": len(pool)}
 
 
-def select_historical(database, config, *, budget, cutoff=None, excluded=(), completed=(), featured=(), refresh=True):
+def select_historical(database, config, *, budget, cutoff=None, excluded=(), completed=(), featured=(), refresh=True,
+                      existing=(), fill_quota=False):
     """Refresh public metadata and select unread papers without a model call."""
     options = config.get("historical", {})
     quotas = {**QUOTAS, **options.get("quotas", {})}
@@ -301,5 +317,6 @@ def select_historical(database, config, *, budget, cutoff=None, excluded=(), com
     for row in pool.values():
         if set(completed).intersection(row["aliases"]):
             excluded.update(row["aliases"])
-    return {**_select(pool, config, options, quotas, budget=budget, cutoff=cutoff, excluded=excluded),
+    return {**_select(pool, config, options, quotas, budget=budget, cutoff=cutoff, excluded=excluded,
+                      existing=existing, fill_quota=fill_quota),
             "errors": errors}
