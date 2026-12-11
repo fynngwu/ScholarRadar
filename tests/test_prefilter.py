@@ -1,9 +1,11 @@
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from scholarradar.batch import Paper
-from scholarradar.metadata import fetch_openalex, read_atom
+from scholarradar.metadata import _profile_evidence, enrich_affiliations, fetch_openalex, first_page_affiliations, read_atom
 from scholarradar.prefilter import CONFIG, rank
 
 
@@ -89,6 +91,76 @@ class PrefilterTests(TestCase):
         self.assertEqual([item["name"] for item in row["institutions"]],
                          ["University of California, Berkeley"])
         self.assertGreater(row["history_bonus"], 0)
+
+    def test_institution_confidence_discounts_compare_with_verified(self):
+        paper = candidate(1)
+        priority = self.config["institutions"][0]
+        institution = {"name": priority["name"]}
+        for confidence, factor in (("contemporaneous", 0.8), ("recent", 0.5), ("ambiguous", 0)):
+            paper["inferred_institutions"] = [{**institution, "confidence": confidence}]
+            row, = rank([paper], self.config, budget=1)["papers"]
+            self.assertAlmostEqual(row["institution_bonus"], 0.05 * priority["priority"] * factor, places=4)
+        paper["verified_institutions"] = [institution]
+        paper["inferred_institutions"] = [{**institution, "confidence": "recent"}]
+        row, = rank([paper], self.config, budget=1)["papers"]
+        self.assertEqual([item["confidence"] for item in row["institutions"]], ["verified"])
+        self.assertAlmostEqual(row["institution_bonus"], 0.05 * priority["priority"], places=4)
+        paper["verified_institutions"] = [{"name": "University of North Carolina at Chapel Hill", "ror": "https://ror.org/0130frc33"},
+                                          {"name": "The University of North Carolina at Chapel Hill"}]
+        paper["inferred_institutions"] = []
+        row, = rank([paper], self.config, budget=1)["papers"]
+        self.assertEqual(len(row["institutions"]), 1)
+
+    def test_pdf_byline_uses_markers_and_ignores_body_organizations(self):
+        paper = candidate(1, authors=[{"name": "Jane Doe"}, {"name": "Nan Li"}])
+        text = ("Vehicle routing\nJane Doe1, Nan Li2\n1 Stanford University    2 AMD Research Inc.\n"
+                "Abstract. We compare to a University of Oxford benchmark.\n"
+                "References\nCambridge University Press.\n")
+        institutions, _, _ = first_page_affiliations(paper, text, "https://arxiv.org/pdf/2611.00001v1#page=1")
+        self.assertEqual([item["name"] for item in institutions], ["Stanford University", "AMD Research Inc"])
+
+    def test_inference_requires_identity_and_prior_affiliation_evidence(self):
+        author = {"name": "Jane Doe"}
+        paper = {**candidate(1, "Vehicle routing with robust policies",
+                             authors=[author, {"name": "Rui Zhang"}]), "submitted_at": "2026-11-10"}
+        aid = "https://openalex.org/A123"
+        work = {"title": "Robust vehicle routing", "topic": "Operations Research",
+                "author": {**author, "institutions": [{"name": "Stanford University"}]},
+                "coauthors": ["Rui Zhang"], "date": "2026-10-03"}
+        source = "https://openalex.org/W123"
+        evidence, = _profile_evidence(paper, author, aid, {}, {source: work})
+        self.assertEqual((evidence["identity"], evidence["confidence"]), ("coauthor_and_topic", "contemporaneous"))
+        self.assertEqual(_profile_evidence(paper, author, aid, {}, {source: {**work, "coauthors": []}}), [])
+        self.assertEqual(_profile_evidence(paper, author, aid, {}, {source: {**work, "date": "2027-01-01"}}), [])
+
+        author = {**author, "orcid": "0000-0002-1825-0097"}
+        institution = {"id": "I1", "display_name": "Stanford University"}
+        profile = {"orcid": "https://orcid.org/0000-0002-1825-0097", "last_known_institutions": [institution],
+                   "affiliations": [{"institution": institution, "years": [2024, 2025]}]}
+        evidence, = _profile_evidence(paper, author, aid, profile, {})
+        self.assertEqual((evidence["identity"], evidence["confidence"]), ("orcid", "recent"))
+        self.assertFalse(_profile_evidence(paper, {**author, "orcid": "0000-0001-1111-1111"}, aid, profile, {}))
+
+    def test_author_cache_reuses_dated_works_across_releases(self):
+        aid = "https://openalex.org/A123"
+        author = {"name": "Jane Doe", "openalex_id": aid}
+        first, second = ({**candidate(number, authors=[author]), "submitted_at": "2026-11-10"}
+                         for number in (1, 2))
+        original = {"papers": {paper["paper_id"]: {"work_id": f"W{i}", "authors": [author]}
+                               for i, paper in enumerate((first, second), 1)}}
+        work = {"id": "W123", "display_name": "Vehicle routing", "publication_date": "2026-09-01",
+                "authorships": [{"author": {"id": aid, "display_name": author["name"]},
+                                 "institutions": [{"display_name": "Stanford University"}]}]}
+        with TemporaryDirectory() as directory, patch("scholarradar.metadata.openalex_request",
+                                                        side_effect=[{"id": aid}, {"results": [work]}]) as api:
+            root = Path(directory)
+            stats = dict.fromkeys(("pdf_cache_hits", "pdf_requests", "api_requests", "author_cache_hits"), 0)
+            enrich_affiliations(root, [first], original, stats, pdf_budget=0, api_budget=5)
+            enrich_affiliations(root, [second], original, stats, pdf_budget=0, api_budget=5)
+        self.assertEqual(api.call_count, 2)
+        self.assertEqual(stats["author_cache_hits"], 1)
+        self.assertEqual(first["inferred_institutions"], second["inferred_institutions"])
+        self.assertEqual(second["inferred_institutions"][0]["source"], "W123")
 
     def test_soft_priority_and_exploration_with_underfilled_budget(self):
         related = candidate(1)

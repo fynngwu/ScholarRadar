@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from scholarradar.pipeline import main, rough_checkpoint
+from scholarradar.pipeline import backfill_affiliations, main, rough_checkpoint
 from scholarradar.prefilter import CONFIG
 from scholarradar.reading import update_choices
 from test_batch import completed
@@ -95,6 +95,38 @@ class PipelineTests(TestCase):
         self.assertEqual(error.exception.code, 2)
         self.assertIn("expected 2026-12-08", stderr.getvalue())
         self.assertEqual(json.loads(self.invoke("history")[1]), [])
+
+    def test_affiliation_backfill_preserves_frozen_selection_and_reading(self):
+        release = self.root / self.day
+        release.mkdir()
+        config = json.loads(CONFIG.read_text())
+        paper_id = "2612.00123"
+        paper = {"paper_id": paper_id, "version": "1", "title": "Vehicle routing",
+                 "abstract": "Vehicle routing algorithms", "primary_category": "cs.DS", "authors": []}
+        row = {**paper, "institutions": [], "institution_bonus": 0, "selection": "relevance", "score": 0.5}
+        reading = {"status": "completed", "result": {"summary": "Retained"}}
+        day = {"papers": [{**row, "reading": reading}], "featured_paper_ids": [paper_id],
+               "historical_papers": [{"paper_id": "W123", "reading": reading}], "report_markdown": "Frozen\n"}
+        files = {
+            "source.json": {"config": config},
+            "metadata.json": {"papers": [paper], "openalex": {"papers": {}}, "selection": {"papers": [row]}},
+            "day.json": day,
+            "reviewed.json": {paper_id: {"version": "1", "source": "https://arxiv.org/pdf/2612.00123v1#page=1",
+                                       "institutions": ["Stanford University"]}},
+        }
+        for filename, data in files.items():
+            (release / filename).write_text(json.dumps(data))
+        with patch("scholarradar.pipeline.run_batch") as reading_calls:
+            report = backfill_affiliations(self.root, self.day, [release / "reviewed.json"], pdf_budget=0, api_budget=0)
+        reading_calls.assert_not_called()
+        self.assertEqual(report["before"]["unknown"], 1)
+        self.assertEqual(report["after"]["verified"], 1)
+        self.assertEqual(report["ranking"]["institution_bonuses_changed"], 1)
+        snapshot = json.loads((release / "day.json").read_text())
+        self.assertEqual(snapshot["papers"][0]["reading"], reading)
+        self.assertEqual(snapshot["papers"][0]["score"], row["score"])
+        self.assertEqual(snapshot["historical_papers"], day["historical_papers"])
+        self.assertEqual(snapshot["featured_paper_ids"], day["featured_paper_ids"])
 
     def test_invalid_imports_can_be_corrected_and_rerun(self):
         source = self.root / "daily.json"

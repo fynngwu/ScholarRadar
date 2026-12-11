@@ -99,19 +99,26 @@ export function PaperCard({ paper, votes, prominent = false }: { paper: Paper; v
   const authorLine = authors.length > 4 ? `${authors.slice(0, 4).join('、')} 等 ${authors.length} 位作者` : authors.join('、')
   const source = paper.source ?? (paper.version === 'openalex' ? 'historical' : 'frontier')
   const date = (source === 'historical' ? paper.published_at : paper.submitted_at)?.slice(0, 10)
-  const affiliations = (paper.authors ?? []).flatMap((author) => {
+  const hasResolvedInstitutions = paper.institutions?.some(({ confidence }) => !!confidence)
+  const affiliations: NonNullable<Paper['institutions']> = hasResolvedInstitutions ? [] : (paper.authors ?? []).flatMap((author) => {
     if (typeof author === 'string') return []
     return author.institutions?.length ? author.institutions : (author.affiliations ?? []).map((name) => ({ name, ror: null }))
   })
-  const institutions = new Map<string, string>()
+  const institutions = new Map<string, { label: string; inferred: boolean }>()
   const rors = new Set<string>()
-  for (const { name, ror } of [...(paper.institutions ?? []), ...affiliations]) {
+  const entries = [...(paper.institutions ?? []), ...(paper.verified_institutions ?? []), ...affiliations]
+  for (const { name, ror, confidence } of [...entries.filter((item) => !item.confidence || item.confidence === 'verified'),
+    ...entries.filter((item) => item.confidence && item.confidence !== 'verified')]) {
     const label = name.trim().replace(/\s+/g, ' ')
-    const key = label.toLowerCase()
-    if (!label || (ror && rors.has(ror))) continue
-    if (!institutions.has(key)) institutions.set(key, label)
-    if (ror) rors.add(ror)
+    const key = label.toLowerCase().replace(/^the\s+/, '')
+    const rorKey = ror?.replace(/\/+$/, '').toLowerCase()
+    if (!label || /^(unaffiliated|independent (researcher|scholar|scientist))\b/i.test(label)
+      || (rorKey && rors.has(rorKey))) continue
+    if (!institutions.has(key)) institutions.set(key, { label, inferred: !!confidence && confidence !== 'verified' })
+    if (rorKey) rors.add(rorKey)
   }
+  const verified = [...institutions.values()].filter(({ inferred }) => !inferred).map(({ label }) => label)
+  const inferred = [...institutions.values()].filter(({ inferred }) => inferred).map(({ label }) => label)
   const reference = paper.url || (/^(\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})$/.test(paper.paper_id) ? `https://arxiv.org/abs/${paper.paper_id}v${paper.version}` : '')
   return <Card role="article" className={`surface paper-card ${prominent ? 'paper-card-prominent' : ''}`}>
     <div className="paper-meta">
@@ -124,7 +131,11 @@ export function PaperCard({ paper, votes, prominent = false }: { paper: Paper; v
       <span className="paper-id" title={paper.paper_id}>{paper.paper_id}{source === 'frontier' ? `v${paper.version}` : ''}</span>
     </div>
     <h3>{reference ? <External href={reference}>{paper.title}</External> : paper.title}</h3>
-    <div className="paper-institutions">{[...institutions.values()].join('、') || '机构未知'}</div>
+    <div className="paper-institutions">
+      {verified.length > 0 && <span>{verified.join('、')}（已核实）</span>}
+      {inferred.length > 0 && <span>{verified.length > 0 && ' · '}{inferred.join('、')}（推断）</span>}
+      {!institutions.size && '机构未知'}
+    </div>
     <div className="paper-authors">{authorLine || '作者未知'}</div>
     <p className="paper-summary">{reading?.summary || paper.abstract}</p>
     {(paper.matched_topics?.length || paper.matched_mechanisms?.length) ? <div className="tag-row">

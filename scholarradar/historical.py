@@ -106,6 +106,13 @@ def _load(store):
     return {work_id: json.loads(data) for work_id, data in store.execute("SELECT id, data FROM works")}
 
 
+def cached_works(database):
+    if not database.is_file():
+        return ()
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as store:
+        return _load(store).values()
+
+
 def _query(store, pool, source, *, paginate=False, **params):
     paging = "cursor" if os.environ.get("OPENALEX_API_KEY") else "page"
     key = json.dumps({"params": params, "paging": paging}, sort_keys=True)

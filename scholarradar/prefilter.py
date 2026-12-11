@@ -3,7 +3,6 @@
 import argparse
 from collections import Counter, deque
 import hashlib
-from itertools import chain
 import json
 import math
 from pathlib import Path
@@ -13,7 +12,7 @@ import unicodedata
 from xml.etree.ElementTree import ParseError
 
 from scholarradar.embeddings import DATABASE as PREFERENCES_DATABASE
-from scholarradar.metadata import ID, fetch_openalex, load_papers
+from scholarradar.metadata import ID, _orcid, fetch_openalex, independent_affiliation, load_papers
 from scholarradar.preferences import DEFAULT_USER, prefilter_relevance, score_papers
 
 
@@ -45,15 +44,22 @@ def _authors(paper, metadata):
     enriched_names = Counter(map(_author_key, enriched))
     unique = {_author_key(author): author for author in enriched
               if enriched_names[_author_key(author)] == 1}
+    orcids = Counter(_orcid(author.get("orcid")) for author in enriched)
+    by_orcid = {identifier: author for author in enriched if (identifier := _orcid(author.get("orcid")))
+                and orcids[identifier] == 1}
     output = []
     for author in original:
         key = _author_key(author)
-        match = unique.get(key, {}) if key and names[key] == 1 else {}
-        entry = {**match, "name": author["name"]}
+        identifier = _orcid(author.get("orcid"))
+        match = by_orcid.get(identifier) or (unique.get(key, {}) if key and names[key] == 1 else {})
+        if identifier and match.get("orcid") and identifier != _orcid(match["orcid"]):
+            match = {}
+        entry = {**match, **author}
         # Explicit arXiv affiliations belong to the input version.
-        if affiliations := author.get("affiliations"):
-            entry["affiliations"] = affiliations
+        if author.get("affiliations") and not author.get("institutions"):
             entry.pop("institutions", None)
+        elif not author.get("affiliations") and match.get("affiliations"):
+            entry["affiliations"] = match["affiliations"]
         output.append(entry)
     return output
 
@@ -77,33 +83,57 @@ class Priorities:
                 if type(value) not in (int, float) or not 0 <= value <= 1:
                     raise ValueError(f"Institution priorities must be between 0 and 1: {rule['name']}")
 
-    def resolve(self, authors, verified):
+    def resolve(self, authors, verified, inferred=()):
         institutions = {}
-        author_institutions = (item for author in authors for item in author.get("institutions", []))
-        for known in chain(author_institutions, verified):
+
+        def add(known, confidence):
+            if not known.get("name") or independent_affiliation(known["name"]):
+                return
             ror = (known.get("ror") or "").rstrip("/").casefold()
             rule = self.rors.get(ror) or self.aliases.get(normalized(known["name"]))
             name = rule["name"] if rule else known["name"]
-            key = normalized(name)
-            previous = institutions.get(key, {})
-            canonical_ror = known.get("ror") or previous.get("ror") or (rule or {}).get("ror")
-            institutions[key] = {"name": name, "ror": canonical_ror, "priority_listed": bool(rule)}
+            ror = ror or (rule or {}).get("ror")
+            key = next((key for key, entry in institutions.items() if ror and entry["ror"] == ror),
+                       normalized(name).removeprefix("the "))
+            previous = institutions.get(key)
+            if previous is None or INSTITUTION_WEIGHT[confidence] > INSTITUTION_WEIGHT[previous["confidence"]]:
+                institutions[key] = {**known, "name": name, "ror": ror or (previous or {}).get("ror"),
+                                     "priority_listed": bool(rule), "confidence": confidence}
+            elif ror and confidence == previous["confidence"] and not previous.get("ror"):
+                previous["ror"] = ror
+
         for author in authors:
+            for item in author.get("institutions", []):
+                add(item, "verified")
+            if author.get("institutions"):
+                continue
             for raw in author.get("affiliations", []):
+                if not raw.strip():
+                    continue
                 parts = re.split(r"[,;]", raw)
                 adjacent = [f"{left} {right}" for left, right in zip(parts, parts[1:])]
-                for label in [raw, *parts, *adjacent]:
-                    if rule := self.aliases.get(normalized(label)):
-                        institutions.setdefault(normalized(rule["name"]), {
-                            "name": rule["name"], "ror": rule.get("ror"), "priority_listed": True,
-                        })
+                rules = [self.aliases[normalized(label)] for label in [raw, *parts, *adjacent]
+                         if normalized(label) in self.aliases]
+                for item in rules or [{"name": raw.strip()}]:
+                    add({"name": item["name"]}, "verified")
+        for item in verified:
+            add(item, "verified")
+        for item in inferred:
+            if item.get("confidence") in ("contemporaneous", "recent"):
+                add(item, item["confidence"])
         return sorted(institutions.values(), key=lambda record: record["name"])
 
     def score(self, institutions, primary_category):
-        rules = (self.aliases[normalized(institution["name"])] for institution in institutions
-                 if institution["priority_listed"])
-        return max((rule.get("fields", {}).get(primary_category, rule["priority"])
-                    for rule in rules), default=0.0)
+        scores = []
+        for institution in institutions:
+            if institution["priority_listed"]:
+                rule = self.aliases[normalized(institution["name"])]
+                scores.append(INSTITUTION_WEIGHT[institution["confidence"]]
+                              * rule.get("fields", {}).get(primary_category, rule["priority"]))
+        return max(scores, default=0.0)
+
+
+INSTITUTION_WEIGHT = {"verified": 1.0, "contemporaneous": 0.8, "recent": 0.5}
 
 
 def _topic_patterns(topics):
@@ -143,7 +173,8 @@ def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, w
                               + 0.10 * (primary in categories), 4))
     effective_relevance = relevance if preference is None else prefilter_relevance(preference)
     authors = _authors(paper, metadata)
-    institutions = priorities.resolve(authors, paper.get("verified_institutions", []))
+    institutions = priorities.resolve(authors, paper.get("verified_institutions", []),
+                                      paper.get("inferred_institutions", []))
     histories = [author["prior_works"] for author in authors
                  if type(author.get("prior_works")) is int and author["prior_works"] >= 0]
     history = (sum(min(1.0, math.log1p(count) / math.log1p(50)) for count in histories) / len(histories)
@@ -208,7 +239,7 @@ def _sample_exploration(rows, main, slots, seed, *, mechanism_based=False):
         return []
 
     def known(row):
-        return any(institution["priority_listed"] for institution in row["institutions"])
+        return any(item["priority_listed"] and item["confidence"] == "verified" for item in row["institutions"])
 
     def shuffle_key(value):
         return hashlib.sha256(f"{seed}:{value}".encode()).digest()
@@ -270,7 +301,7 @@ def _select(rows, eligible, limit, fraction, seed, *, mechanism_based, audit):
 
 
 def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar",
-         preference_database=None, user_id=DEFAULT_USER):
+         preference_database=None, user_id=DEFAULT_USER, preference_scores=None):
     if not isinstance(papers, list):
         raise ValueError("Expected a JSON array of papers or an arXiv Atom feed")
     daily_budget = config["daily_budget"]
@@ -299,7 +330,8 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar",
         raise ValueError("Weights must contain relevance, history and institution and sum to 1")
 
     papers = _latest(papers)
-    preferences = score_papers(preference_database, papers.values(), user_id) if preference_database else {}
+    preferences = (preference_scores if preference_scores is not None else
+                   score_papers(preference_database, papers.values(), user_id) if preference_database else {})
     metadata = (metadata or {}).get("papers", {})
     priorities = Priorities(config)
     patterns = _topic_patterns(config["topics"])

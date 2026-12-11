@@ -6,6 +6,7 @@ export type PaperSource = 'frontier' | 'historical'
 interface Institution {
   name: string
   ror?: string | null
+  confidence?: 'verified' | 'contemporaneous' | 'recent'
 }
 
 export interface Paper {
@@ -15,6 +16,7 @@ export interface Paper {
   abstract: string
   authors?: ({ name: string; affiliations?: string[]; institutions?: Institution[] } | string)[]
   institutions?: Institution[]
+  verified_institutions?: Institution[]
   submitted_at?: string | null
   published_at?: string | null
   primary_category?: string

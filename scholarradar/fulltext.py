@@ -78,8 +78,7 @@ def pdf_path(root, paper_id, version):
     return Path(root) / "fulltext" / f"{key}.pdf"
 
 
-def load_fulltext(root, paper):
-    """Return the supplied PDF's URL, fingerprint and bounded page passages."""
+def _load_pdf(root, paper, *, download=True):
     path = pdf_path(root, paper["paper_id"], paper["version"])
     url = _canonical_pdf(paper)
     if path.is_file():
@@ -90,6 +89,8 @@ def load_fulltext(root, paper):
             origin = path.with_suffix(".source")
             url = origin.read_text(encoding="utf-8").strip() if origin.is_file() else paper.get("url") or ""
     else:
+        if not download:
+            raise FullTextUnavailable("No local PDF")
         url = url or _openalex_pdf(paper)
         if not url:
             raise FullTextUnavailable("No PDF in a supported public repository")
@@ -108,16 +109,33 @@ def load_fulltext(root, paper):
 
     if not data.startswith(b"%PDF-"):
         raise FullTextUnavailable("Local document is not a PDF")
+    return url, data
+
+
+def _extract(data, last_page, *options):
     try:
-        extracted = run(["pdftotext", "-q", "-enc", "UTF-8", "-f", "1", "-l", str(MAX_PAGES), "-", "-"],
+        extracted = run(["pdftotext", "-q", "-enc", "UTF-8", "-f", "1", "-l", str(last_page),
+                         *options, "-", "-"],
                         input=data, stdout=PIPE, stderr=PIPE, timeout=30, check=False)
     except TimeoutExpired as error:
         raise FullTextUnavailable("PDF text extraction timed out") from error
     if extracted.returncode:
         raise FullTextUnavailable("PDF text extraction failed")
+    return extracted.stdout.decode("utf-8", errors="replace")
+
+
+def load_first_page(root, paper, *, download=True):
+    """Return the versioned PDF's first page with line spacing for byline parsing."""
+    url, data = _load_pdf(root, paper, download=download)
+    return f"{url}#page=1", _extract(data, 1, "-layout")
+
+
+def load_fulltext(root, paper):
+    """Return the supplied PDF's URL, fingerprint and bounded page passages."""
+    url, data = _load_pdf(root, paper)
     pages = []
     remaining = MAX_TEXT
-    for number, page in enumerate(extracted.stdout.decode("utf-8", errors="replace").split("\f"), 1):
+    for number, page in enumerate(_extract(data, MAX_PAGES).split("\f"), 1):
         passage = " ".join(page.split())[:MAX_PAGE_TEXT]
         if passage:
             pages.append({"page": number, "text": passage[:remaining]})
