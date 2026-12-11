@@ -9,7 +9,7 @@ import sqlite3
 from urllib.error import HTTPError
 from urllib.parse import unquote, urlsplit
 
-from scholarradar.metadata import ID, _groups, openalex_request
+from scholarradar.metadata import ID, _groups, openalex_authorship, openalex_request
 from scholarradar.prefilter import _topic_patterns, normalized
 
 
@@ -36,7 +36,7 @@ TRANSFER_SEARCHES = {
     'signal processing "successive interference cancellation"': {"terms": ["successive interference cancellation"],
                                                                 "fields": ["Computer Science", "Engineering"]},
 }
-SELECT = ("id,doi,display_name,publication_year,publication_date,abstract_inverted_index,primary_topic,"
+SELECT = ("id,doi,display_name,publication_year,publication_date,authorships,abstract_inverted_index,primary_topic,"
           "type,is_retracted,locations,cited_by_count,citation_normalized_percentile,fwci,referenced_works")
 OPENALEX_ID = re.compile(r"W\d+", re.IGNORECASE)
 ORIGINALITY = re.compile(r"\b(?:we (?:propose|introduce|develop|derive|present)|novel (?:method|algorithm))\b")
@@ -94,6 +94,7 @@ def _work(raw):
         "url": f"https://openalex.org/{work_id}", "title": raw["display_name"],
         "abstract": " ".join(word for _, word in tokens), "year": raw.get("publication_year"),
         "published_at": raw.get("publication_date"), "topic": topic.get("display_name"),
+        "authors": [openalex_authorship(item) for item in (raw.get("authorships") or [])],
         "field": (topic.get("field") or {}).get("display_name"), "type": raw.get("type"),
         "retracted": bool(raw.get("is_retracted")), "cited_by_count": raw.get("cited_by_count") or 0,
         "normalized_percentile": (raw.get("citation_normalized_percentile") or {}).get("value"),

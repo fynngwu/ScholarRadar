@@ -96,6 +96,19 @@ def _collect(entity, key, values, fields, errors):
             errors.append({"entity": entity, "error": "response_unavailable", "requested": len(group)})
 
 
+def openalex_authorship(item):
+    author = item.get("author") or {}
+    return {
+        "name": item.get("raw_author_name") or author.get("display_name") or "",
+        "openalex_id": author.get("id"),
+        "affiliations": item.get("raw_affiliation_strings") or [],
+        "institutions": [
+            {"name": institution["display_name"], "ror": institution.get("ror")}
+            for institution in (item.get("institutions") or []) if institution.get("display_name")
+        ],
+    }
+
+
 def fetch_openalex(papers):
     """Fetch by exact arXiv DOI and then by author ID. Missing data stays missing."""
     paper_ids = {str(p["paper_id"]).casefold() for p in papers}
@@ -124,21 +137,11 @@ def fetch_openalex(papers):
         year = submission_year(paper_id)
         authors = []
         for item in work["authorships"]:
-            author = item.get("author") or {}
-            author_id = author.get("id")
-            timeline = timelines.get(author_id)
+            author = openalex_authorship(item)
+            timeline = timelines.get(author["openalex_id"])
             previous = (sum(row["works_count"] for row in timeline if year - 5 <= row["year"] < year)
                         if timeline is not None and any(row["year"] < year for row in timeline) else None)
-            authors.append({
-                "name": item.get("raw_author_name") or author.get("display_name") or "",
-                "openalex_id": author_id,
-                "affiliations": item.get("raw_affiliation_strings") or [],
-                "institutions": [
-                    {"name": institution["display_name"], "ror": institution.get("ror")}
-                    for institution in (item.get("institutions") or []) if institution.get("display_name")
-                ],
-                "prior_works": previous,
-            })
+            authors.append({**author, "prior_works": previous})
         enriched[paper_id] = {
             "work_id": work["id"], "authors": authors,
             "authors_truncated": work.get("is_authors_truncated", False),

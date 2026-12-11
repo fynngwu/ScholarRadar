@@ -3,13 +3,20 @@ import { useEffect, useState } from 'react'
 export type Vote = -1 | 0 | 1
 export type PaperSource = 'frontier' | 'historical'
 
+interface Institution {
+  name: string
+  ror?: string | null
+}
+
 export interface Paper {
   paper_id: string
   version: string
   title: string
   abstract: string
-  authors?: ({ name: string } | string)[]
-  publication_date?: string
+  authors?: ({ name: string; affiliations?: string[]; institutions?: Institution[] } | string)[]
+  institutions?: Institution[]
+  submitted_at?: string | null
+  published_at?: string | null
   primary_category?: string
   matched_topics?: string[]
   matched_mechanisms?: string[]
