@@ -96,7 +96,8 @@ class Priorities:
             key = next((key for key, entry in institutions.items() if ror and entry["ror"] == ror),
                        normalized(name).removeprefix("the "))
             previous = institutions.get(key)
-            if previous is None or INSTITUTION_WEIGHT[confidence] > INSTITUTION_WEIGHT[previous["confidence"]]:
+            if (previous is None or INSTITUTION_WEIGHT[confidence] > INSTITUTION_WEIGHT[previous["confidence"]]
+                    or (confidence == previous["confidence"] and rule and not previous["priority_listed"])):
                 institutions[key] = {**known, "name": name, "ror": ror or (previous or {}).get("ror"),
                                      "priority_listed": bool(rule), "confidence": confidence}
             elif ror and confidence == previous["confidence"] and not previous.get("ror"):

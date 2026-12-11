@@ -110,6 +110,11 @@ class PrefilterTests(TestCase):
         paper["inferred_institutions"] = []
         row, = rank([paper], self.config, budget=1)["papers"]
         self.assertEqual(len(row["institutions"]), 1)
+        paper["authors"] = [{"name": "Jane Doe", "affiliations": ["The Stanford University"]}]
+        paper["verified_institutions"] = [{"name": "Stanford University"}]
+        row, = rank([paper], self.config, budget=1)["papers"]
+        self.assertEqual([item["name"] for item in row["institutions"]], ["Stanford University"])
+        self.assertGreater(row["institution_bonus"], 0)
 
     def test_pdf_byline_uses_markers_and_ignores_body_organizations(self):
         paper = candidate(1, authors=[{"name": "Jane Doe"}, {"name": "Nan Li"}])
