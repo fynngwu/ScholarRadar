@@ -18,6 +18,7 @@ from scholarradar.pipeline import (
 )
 from scholarradar.preferences import load_model, train_preferences
 from scholarradar.settings import active_config
+from scholarradar.prefilter import PROFILE_USER
 
 
 LOGGER = logging.getLogger(__name__)
@@ -163,7 +164,7 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
             return None
 
         def prepare(papers):
-            if load_model(database) is not None:
+            if load_model(database, PROFILE_USER) is not None:
                 progress("embedding_candidates")
                 index(papers)
 
@@ -187,9 +188,9 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                 selected = [paper for paper in (*day["papers"], *day.get("historical_papers", []))
                             if paper.get("reading_status") == "completed"]
                 embeddings = index(selected)
-                model = load_model(database)
+                model = load_model(database, PROFILE_USER)
                 # Feedback changes invalidate the stored model. A trained model can be reused.
-                training = {**model.training, "status": "reused"} if model is not None else train_preferences(database)
+                training = {**model.training, "status": "reused"} if model is not None else train_preferences(database, PROFILE_USER)
                 stats = day["statistics"]
                 knowledge = day.get("knowledge")
                 pending = bool(stats["pending_paper_ids"] or stats.get("historical_shortfall")

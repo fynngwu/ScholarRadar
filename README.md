@@ -8,7 +8,20 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中积累可复用的�
 
 在 MacBook 或 Ubuntu 上做本地开发，可按[开发机启动步骤](deploy/README.md#本地开发macos-和-linux)以前台进程运行 Web，使用独立归档进行调试。
 
-可以在「流水线」触发当前 arXiv 发布批次，也可以用 `python -m scholarradar.automation --date YYYY-MM-DD` 续跑已有检查点。普通工作日上海时间 10:20 由用户定时器执行同一工作流。筛选设置写入归档根目录，只影响尚未冻结的发布批次。
+可以在「流水线」触发当前 arXiv 发布批次，也可以用 `python -m scholarradar.automation --date YYYY-MM-DD` 续跑已有检查点。默认工作日上海时间 10:20 由 Web 内置调度执行同一工作流。筛选设置写入归档根目录，只影响尚未冻结的发布批次。
+
+## 研究方向与长期偏好
+
+默认启用 [LLM Serving](scholarradar/priority.json)。在 Web 服务和 CLI 的环境中设置 `SCHOLARRADAR_PROFILE=aad` 后重启可切回 [AAD](scholarradar/aad.json)，移除该变量或设为 `llm-serving` 恢复默认。修改方向后，推荐页显示该方向最近一批选题。新批次按当前方向筛选，已冻结日期保留原始配置和日报。对旧批次独立重排时，可将同结构的粗读快照存入 `YYYY-MM-DD/<profile>/rough.json`，推荐页会优先读取对应方向的副本。
+
+| 方向 | 训练数据和模型的 user_id | 本地自定义配置 | 历史检索缓存 |
+|---|---|---|---|
+| LLM Serving | `llm-serving` | `settings-llm-serving.json` | `historical-llm-serving.sqlite3` |
+| AAD | `local` | `settings.json` | `historical.sqlite3` |
+
+论文库、向量、全文、阅读结果和思想库共享。旧 Scholar Inbox 导入数据保留在 `local`。手动调用 preferences 或 inbox_recommender 时用 `--user` 指定对应用户。前沿候选有本方向模型分时，方向分按主题 70% 和校准后的模型分 30% 融合。缺少模型或相应版本向量时使用主题分。反馈影响后续筛选。
+
+[长期科研审美](scholarradar/aesthetics.json) 由粗读、精读、思想归纳和定期整理共用。粗读依据机制、可复用性及复杂度收益权衡评价设计。仅有机制与逐字引句的论文参与审美加减分，证据不足时保持中性。每组在入选后重排，不增减探索席位。摘要收益按作者声称展示。精读要求效果引句和实验条件，归纳时将效果关联到具体证据。引句核验不代表独立复现实验。
 
 论文检索使用 SQLite FTS5，索引标题、作者、机构、编号、摘要和粗读结果。点赞和点踩会保留在本地，并在有足够样本时重训逻辑回归。日任务有可用模型时会在筛选前补齐候选向量。冷启动依照关键词、机构和作者的筛选分。
 
@@ -20,7 +33,7 @@ ScholarRadar 帮助个人研究者从前沿和历史论文中积累可复用的�
 
 用 Playwright CLI 首次手动登录 Scholar Inbox 后，可以直接导出已有的赞踩和推荐设置，用它们训练本地的 GTE-Large、256 维 PCA 和加权逻辑回归模型。已读和收藏用于排除随机负样本。按一到多个 arXiv 公告日重放历史 Digest，可比较采集覆盖率、Top-K 重合率和共同论文排序，并追查逐篇分差。浏览器配置、登录状态、反馈、模型和详细对照都保存在本机。 [安装与复跑步骤](experiments/inbox-alignment/README.md)
 
-默认采集 10 个完整 RSS 档案，涵盖计算机科学、数学、电气工程与系统科学、统计、经济、定量生物、定量金融、天体物理、物理学和量子物理。可用 `scholarradar.daily --all-archives` 抓取全部 arXiv 档案，或在本地归档目录的 `settings.json` 中自定义 `daily_categories`。同一篇论文的档案交叉列表按 arXiv ID 合并。
+默认采集 10 个完整 RSS 档案，涵盖计算机科学、数学、电气工程与系统科学、统计、经济、定量生物、定量金融、天体物理、物理学和量子物理。可用 `scholarradar.daily --all-archives` 抓取全部 arXiv 档案，或在对应方向的自定义配置中自定义 `daily_categories`。同一篇论文的档案交叉列表按 arXiv ID 合并。
 
 ## 本地论文向量与相似检索
 
@@ -68,13 +81,13 @@ python3 -m scholarradar.pipeline history --paper-id 2612.13129v1
 
 默认目录 `data/archive/` 可通过子命令前的 `--root` 指定。每个发布日保存 `report.md`、全量候选及逐篇状态 `day.json`，以及采集、元数据和排序检查点。根目录的 `analysis.sqlite3` 按论文版本、输入与分析配置复用逐篇结果。指定同一日期即可续跑，已完成日期重跑直接复用归档。前沿粗读仍有待处理项时退出码为 1，输入、采集或存储错误为 2。`show` 默认返回 JSON。
 
-日报按预筛顺序精选最多五篇。当前规则要求常规入选或命中跨领域机制词，并有粗读给出的机制描述及通过校验的逐字引句。达标数可以为零。归档保留当时生成的 Markdown，以及全量候选、探索入选和未完成状态。
+日报按粗读重排顺序精选最多五篇。当前规则要求常规入选或命中跨领域机制词，并有粗读给出的机制描述及通过校验的逐字引句。达标数可以为零。归档保留当时生成的 Markdown，以及全量候选、探索入选和未完成状态。
 
 ## 历史候选与引用追溯
 
-历史候选从经典原始文献、领域影响力、双向引用追溯及跨领域机制检索四路发现，默认配额为 6、6、4、4。可在每日配置的 `historical.quotas` 中设置 `classic`、`impact`、`citation` 和 `transfer`，各路有空缺时保留空位。可另设 `historical.classic_dois`（DOI 到入选理由的映射）、`impact_searches`（检索词数组）和 `transfer_searches`（每个检索词对应机制短语 `terms` 及 OpenAlex 来源领域 `fields`）。经典目录、默认检索词和评分在 [historical.py](scholarradar/historical.py)。
+历史候选从经典原始文献、领域影响力、双向引用追溯及跨领域机制检索四路发现，默认配额为 6、6、4、4。可在每日配置的 `historical.quotas` 中设置 `classic`、`impact`、`citation` 和 `transfer`，各路有空缺时保留空位。可另设 `historical.classic_dois`（DOI 到入选理由的映射）、`impact_searches`（检索词数组）和 `transfer_searches`（每个检索词对应机制短语 `terms` 及 OpenAlex 来源领域 `fields`）。LLM Serving 种子与检索词在 [默认配置](scholarradar/priority.json)，AAD 缺省种子和通用评分在 [historical.py](scholarradar/historical.py)。
 
-候选可来自期刊、会议和预印本。领域影响力采用 OpenAlex 按子领域、年代和文献类型归一化的引用百分位，辅以相关性、机制线索、原创性措辞和有上限的累计引用项。每条追溯记录保存种子 OpenAlex ID 和引用方向。先从已有精选或已读论文扩展，冷启动可用经典文献。候选和翻页位置保存在归档根目录的 `historical.sqlite3`，有摘要才进入粗读队列。通过 OpenAlex ID、DOI、可识别的 arXiv ID 和规范化题名排除已完成粗读的文献。
+候选可来自期刊、会议和预印本。领域影响力采用 OpenAlex 按子领域、年代和文献类型归一化的引用百分位，辅以相关性、机制线索、原创性措辞和有上限的累计引用项。每条追溯记录保存种子 OpenAlex ID 和引用方向。先从已有精选或已读论文扩展，冷启动可用经典文献。候选和翻页位置按方向保存在归档根目录，有摘要才进入粗读队列。通过 OpenAlex ID、DOI、可识别的 arXiv ID 和规范化题名排除已完成粗读的文献。
 
 ```bash
 python3 -m scholarradar.pipeline discover-history --date 2026-12-10
@@ -104,7 +117,7 @@ python3 -m scholarradar.prefilter candidates.json --seed 2026-12-09 > ranked.jso
 
 如需用公开 OpenAlex 数据补全，可传 `--fetch-openalex openalex.json` 保存新快照。复跑用 `--metadata openalex.json`。单次查询包含最多 40 个 DOI 或作者 ID。免密钥请求受 OpenAlex 限额约束，有免费 API 密钥时可通过 `OPENALEX_API_KEY` 提供。缓存缺项仍可评分。 [OpenAlex 鉴权](https://help.openalex.org/api/authentication/)
 
-每日粗读预算默认 50 篇，分配给前沿论文 30 篇、历史论文 20 篇。`prefilter` 执行前沿预筛，`--budget` 可调整本次前沿配额。完整日任务另外筛选历史论文。入选量可低于配额。研究相关性、机构和作者履历的默认权重分别为 55%、30%、15%，机构采用软加权，常规名单的门槛由方向分决定。方向涵盖 TSP/CVRP、自动算法设计、GPU 并行计算、组合优化、PCB 布局布线、数学与数据结构、大模型训练、机器人与控制。可复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。
+每日粗读预算默认 50 篇，分配给前沿论文 30 篇、历史论文 20 篇。`prefilter` 执行前沿预筛，`--budget` 可调整本次前沿配额。完整日任务另外筛选历史论文。入选量可低于配额。LLM Serving 的研究相关性、机构和作者履历分别占 85%、10%、5%。P0 覆盖推理服务、PD 分离、异构 GPU 和调度，P1 覆盖 KV 缓存、多卡推理、算子与服务质量，P2 覆盖推测解码、量化稀疏和性能预测。主题名以 P0、P1 或 P2 加空格开头。可复制并编辑 [默认优先级配置](scholarradar/priority.json)，通过 `--config` 指定副本。
 
 跨领域探索占比默认 20%。机制词为方向门槛下的候选提供探索入口，按主分类轮换。若候选不足，实际探索席位和入选量可以低于预算。有两个以上探索席位时，`exploration_audit` 可用其中一个席位抽查两套词表均未命中的候选。只剩探索候选时可保留一条合格线索。
 
@@ -141,7 +154,7 @@ set +a
 ]
 ```
 
-`run` 按输入顺序分批串行处理，每批最多 50 篇，可用 `--batch-size` 调小。默认向 DSF 请求 `low` 推理，每篇输出一句核心贡献、一个有据可查的机制、至多一个局限和一条逐字引句。证据不足时保留空值。每次返回后，逐篇校验结构、论文 ID 和默认 Schema 中的原文引句，把有效结果写入 SQLite。主批结束后，失败或遗漏的论文逐篇补跑一次，每次使用新会话。遇到限流、模型错配、缺少凭据或 Codex 无法启动时暂停。续跑复用同版本、内容、任务、Schema 和推理配置的结果，旧配置的记录可用 `history` 查询。
+`run` 按输入顺序分批串行处理，默认每批 10 篇，可用 `--batch-size` 调整到 1–50 篇。默认向 DSF 请求 `low` 推理，每篇输出一句核心贡献、一个有据可查的机制、至多一个局限和一条逐字引句。证据不足时保留空值。每次返回后，逐篇校验结构、论文 ID 和默认 Schema 中的原文引句，把有效结果写入 SQLite。主批结束后，失败或遗漏的论文逐篇补跑一次，每次使用新会话。遇到限流、模型错配、缺少凭据或 Codex 无法启动时暂停。续跑复用同版本、内容、任务、Schema 和推理配置的结果，旧配置的记录可用 `history` 查询。
 
 标准输出包含逐篇结果、调用编号、待处理论文和覆盖率。`attempts` 显示本次的会话编号、用量、耗时和校验状态，`history` 可查看 SQLite 中的历史调用。补跑后全部完成时退出码为 0，仍有待处理论文时为 1，输入或本地存储错误时为 2。默认数据库为 `data/batches.sqlite3`，可用 `--database` 指定。
 

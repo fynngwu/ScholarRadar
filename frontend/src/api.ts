@@ -35,7 +35,7 @@ export interface Paper {
   deep_run?: string
   deep_result?: { ideas: { title: string; principle: string; evidence: Evidence[] }[] } | null
   reading?: {
-    result?: { summary?: string; mechanism?: string; limitations?: string[]; evidence?: string[] }
+    result?: { summary?: string; mechanism?: string; design?: string; rationale?: string; claim?: string; limitations?: string[]; evidence?: string[] }
   } | null
 }
 

@@ -156,6 +156,8 @@ class KnowledgeTests(unittest.TestCase):
                                  "applications": [application(["new-2"], ["E"])],
                                  "relations": [{"source": "new-3", "target": "new-2", "relation": "depends_on"}]},
                          {"E": proof})
+            # Unlinked concepts must exist before this fixture's review period.
+            store.execute("UPDATE concepts SET payload=json_set(payload, '$.created_at', '2026-12-09')")
             nodes = {item["name"]: ref for ref, item in graph.active_concepts(store).items()}
             graph.record_inspirations(store, [{"title": "比较界", "hypothesis": "缩小查询范围", "design": "固定数据",
                                               "baseline": "完整搜索", "metric": "访问数", "falsification": "访问数不降",

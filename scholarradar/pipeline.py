@@ -11,7 +11,8 @@ from tempfile import NamedTemporaryFile
 from xml.etree.ElementTree import ParseError
 
 from scholarradar.batch import (
-    DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, STOP_ERRORS, Paper, completed_paper_ids, run_batch,
+    AESTHETICS, DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, STOP_ERRORS,
+    Paper, completed_paper_ids, run_batch,
 )
 from scholarradar.daily import add_atom, collect, fetch_atom, require_submission_dates
 from scholarradar.embeddings import index_for_preferences
@@ -19,7 +20,7 @@ from scholarradar.historical import identity, select_historical, title_key
 from scholarradar.knowledge import knowledge_status, read_deep, synthesize_day
 from scholarradar.locks import try_lock
 from scholarradar.metadata import ID, enrich_affiliations, fetch_openalex, independent_affiliation
-from scholarradar.prefilter import CONFIG, rank
+from scholarradar.prefilter import CONFIG, PROFILE_USERS, rank
 from scholarradar.preferences import load_model, score_papers
 
 
@@ -141,16 +142,29 @@ def _enrich_and_rank(source, config, openalex_path, database, prepare_preference
     openalex = _read(openalex_path) if openalex_path else fetch_openalex(papers)
     if not isinstance(openalex, dict) or not isinstance(openalex.get("papers"), dict):
         raise ValueError("Expected an OpenAlex snapshot with a papers object")
+    user = PROFILE_USERS[config.get("profile", "aad")]
     if prepare_preferences is not None:
         prepare_preferences(papers)
-    elif load_model(database) is not None:
+    elif load_model(database, user) is not None:
         index_for_preferences(database, papers)
     ranked, stats = _rank_with_affiliations(
-        database.parent, papers, config, openalex, source["publication_date"], score_papers(database, papers),
+        database.parent, papers, config, openalex, source["publication_date"], score_papers(database, papers, user),
         pdf_budget=0 if openalex_path else PDF_BUDGET, api_budget=0 if openalex_path else AUTHOR_API_BUDGET,
         live_openalex=not openalex_path,
     )
-    return {"papers": papers, "openalex": openalex, "selection": ranked, "affiliation_enrichment": stats}
+    return {"profile": config.get("profile", "aad"), "papers": papers, "openalex": openalex,
+            "selection": ranked, "affiliation_enrichment": stats}
+
+
+def rerank_readings(rows):
+    """Apply an evidence-backed design adjustment only within the selected set."""
+    for row in rows:
+        result = (row.get("reading") or {}).get("result") or {}
+        if result.get("design") and result.get("mechanism") and result.get("evidence"):
+            row["design_bonus"] = AESTHETICS["adjustments"][result["design"]]
+    # Transfer candidates have a different score scale. Keep exploration seats separate.
+    rows.sort(key=lambda row: (not row.get("selection"), row.get("selection") in ("transfer", "exploration"),
+                               -row.get("score", 0) - row.get("design_bonus", 0)))
 
 
 def _snapshot(source, metadata, historical, analysis, skipped=()):
@@ -160,7 +174,6 @@ def _snapshot(source, metadata, historical, analysis, skipped=()):
         originals.setdefault((paper["paper_id"], int(paper["version"])), paper)
     results = {paper["paper_id"]: paper for paper in analysis["papers"]}
     papers = []
-    picks = []
     for row in ranked["papers"]:
         paper_id, version = row["paper_id"], row["version"]
         original = originals[paper_id, int(version)]
@@ -169,18 +182,21 @@ def _snapshot(source, metadata, historical, analysis, skipped=()):
                        "reading_status": (reading["status"] if reading else
                                           "skipped" if (paper_id, str(version)) in skipped else "not_selected"),
                        "reading": reading})
-        result = reading["result"] if reading else None
-        if (result and result["mechanism"] and result["evidence"] and len(picks) < 5
-                and (row["selection"] == "relevance" or row.get("matched_mechanisms"))):
-            picks.append(paper_id)
+    rerank_readings(papers)
+    picks = [row["paper_id"] for row in papers
+             if (result := (row["reading"] or {}).get("result"))
+             and result["mechanism"] and result["evidence"]
+             and (row["selection"] == "relevance" or row.get("matched_mechanisms"))][:5]
 
     historical_papers = []
     for row in historical["papers"]:
         reading = results.get(row["paper_id"])
         historical_papers.append({**row, "reading_status": reading["status"] if reading else "skipped",
                                   "reading": reading})
+    rerank_readings(historical_papers)
     return {
         "schema_version": 2,
+        "profile": metadata.get("profile", "aad"),
         "publication_date": source["publication_date"], "feeds": source["feeds"],
         "analysis_configuration": {"model": MODEL, "reasoning_effort": REASONING_EFFORT, "harness": "codex"},
         "statistics": {
@@ -240,6 +256,9 @@ def render_report(day):
         lines.extend([f"**{reason}** {_inline('、'.join(signals))}", "",
                       f"**贡献** {_inline(reading['summary'])}", "",
                       f"**机制** {_inline(reading['mechanism'])}", ""])
+        if reading.get("rationale"):
+            lines.extend([f"**思想评价** {_inline(reading['rationale'])}", "",
+                          f"**作者声称（待核实）** {_inline(reading['claim'])}", ""])
         if reading["limitations"]:
             lines.extend([f"**局限** {_inline(reading['limitations'][0])}", ""])
         lines.extend([f"> {_inline(reading['evidence'][0])}", ""])
@@ -315,17 +334,20 @@ def _historical_shortfall(historical, budget):
 
 def _discover(root, config, *, budget, cutoff, frontier=(), refresh=True, existing=(), fill_quota=False):
     completed = completed_paper_ids(root / "analysis.sqlite3")
+    profile = config.get("profile", "aad")
     featured = []
     for path in sorted(root.glob("????-??-??/day.json"), reverse=True):
         day = _read(path)
-        if len(featured) < 8 and (not cutoff or day["publication_date"] < cutoff):
+        if (day.get("profile", "aad") == profile and len(featured) < 8
+                and (not cutoff or day["publication_date"] < cutoff)):
             featured.extend(paper_id for paper_id in day["featured_paper_ids"] if ID.fullmatch(paper_id))
         for paper in (*day["papers"], *day.get("historical_papers", [])):
             if paper["reading_status"] == "completed":
                 completed.update(paper.get("aliases", []))
                 completed.update((paper["paper_id"], title_key(paper["title"])))
     excluded = {value for paper in frontier for value in (paper["paper_id"], title_key(paper["title"]))}
-    return select_historical(root / "historical.sqlite3", config, budget=budget, cutoff=cutoff,
+    history = "historical.sqlite3" if profile == "aad" else f"historical-{profile}.sqlite3"
+    return select_historical(root / history, config, budget=budget, cutoff=cutoff,
                              excluded=excluded, completed=completed, featured=list(dict.fromkeys(featured))[:8],
                              refresh=refresh, existing=existing, fill_quota=fill_quota)
 

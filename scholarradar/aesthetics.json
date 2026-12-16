@@ -1,0 +1,4 @@
+{
+  "rubric": "Evaluate the actual reasoning, not buzzwords or prestige. Look for a first-principles bottleneck, a simple general law in complex behavior, or a reduction via invariance, symmetry, equivalence, sparsity or locality. Prefer a unified common path with few exceptions, interpretable gains, or a classic idea transferred across fields. Identify the smallest reusable operation, its prerequisites and what breaks it. Discount rule piles, extensive tuning or complex predictors for tiny gains only where supported. Separate author claims from measurements supported by the supplied experiment, baseline, metric and conditions. Do not infer verification from abstracts. Mark missing evidence 待确认.",
+  "adjustments": {"strong": 0.12, "uncertain": 0, "costly": -0.08}
+}

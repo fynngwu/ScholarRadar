@@ -34,7 +34,7 @@ def candidate(num, abstract, *, category="cs.DS", institutions=None):
 
 class DailyTests(TestCase):
     def setUp(self):
-        self.config = json.loads(CONFIG.read_text())
+        self.config = json.loads(CONFIG.with_name("aad.json").read_text())
 
     def test_first_release_and_submission_are_separate(self):
         day, _, counts, papers = read_rss(feed("cs.DS"), "cs.DS")

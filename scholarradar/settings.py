@@ -4,14 +4,14 @@ from copy import deepcopy
 from pathlib import Path
 
 from scholarradar.pipeline import _read, _save
-from scholarradar.prefilter import CONFIG, rank
+from scholarradar.prefilter import CONFIG, PROFILE, rank
 
 
 FIELDS = ("frontier_budget", "historical_budget", "exploration_fraction", "minimum_relevance", "weights")
 
 
 def config_path(root):
-    return Path(root) / "settings.json"
+    return Path(root) / ("settings.json" if PROFILE == "aad" else f"settings-{PROFILE}.json")
 
 
 def active_config(root):

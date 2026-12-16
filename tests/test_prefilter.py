@@ -19,7 +19,7 @@ def candidate(number, title="Vehicle routing", category="cs.DS", *, authors=None
 
 class PrefilterTests(TestCase):
     def setUp(self):
-        self.config = json.loads(CONFIG.read_text())
+        self.config = json.loads(CONFIG.with_name("aad.json").read_text())
         self.config.pop("weights")
         self.config.pop("exploration_mechanisms")
 
@@ -210,7 +210,7 @@ class PrefilterTests(TestCase):
         self.assertEqual(rank([], self.config)["batches"], [])
 
     def test_default_profile_favors_mature_solver_speedups_over_tuning(self):
-        config = json.loads(CONFIG.read_text())
+        config = json.loads(CONFIG.with_name("aad.json").read_text())
         tuning = candidate(1, "Hyperparameter tuning for automated algorithm design", "cs.AI")
         solver = candidate(2, "CPU–GPU candidate pruning for LKH", "cs.AI")
         best, other = rank([tuning, solver], config)["papers"]

@@ -26,7 +26,7 @@ class PipelineTests(TestCase):
             return main(), output.getvalue()
 
     def test_resumes_from_frozen_rss_and_reuses_completed_readings(self):
-        config = json.loads(CONFIG.read_text())
+        config = json.loads(CONFIG.with_name("aad.json").read_text())
         config["daily_categories"] = ["cs.DS", "math.OC"]
         config_path = self.root / "config.json"
         config_path.write_text(json.dumps(config))
@@ -99,7 +99,7 @@ class PipelineTests(TestCase):
     def test_affiliation_backfill_preserves_frozen_selection_and_reading(self):
         release = self.root / self.day
         release.mkdir()
-        config = json.loads(CONFIG.read_text())
+        config = json.loads(CONFIG.with_name("aad.json").read_text())
         paper_id = "2612.00123"
         paper = {"paper_id": paper_id, "version": "1", "title": "Vehicle routing",
                  "abstract": "Vehicle routing algorithms", "primary_category": "cs.DS", "authors": []}

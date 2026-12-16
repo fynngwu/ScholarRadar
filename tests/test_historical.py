@@ -24,9 +24,32 @@ def work(work_id, title, text, *, doi=None, refs=(), locations=(), field=None):
 
 
 class HistoricalTests(TestCase):
+    def test_backfill_preserves_transfer_quota_and_excludes_books(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        config = json.loads(CONFIG.with_name("priority.json").read_text())
+        config["historical"] = {"quotas": {"classic": 1, "impact": 1, "citation": 0, "transfer": 1},
+                                "classic_dois": {}, "impact_searches": ["inference"],
+                                "transfer_searches": {"queues": {"terms": ["queueing"], "fields": ["Mathematics"]}}}
+
+        def fetch(entity, params):
+            if params.get("search") == "queues":
+                rows = [work(key, "Queueing", "We propose a queueing model", field="Mathematics")
+                        for key in ("W1", "W2", "W3")]
+                rows[0]["type"] = "book"
+                return {"results": rows}
+            if params.get("search") == "inference":
+                return {"results": [work(key, "A model", "LLM serving") for key in ("W4", "W5")]}
+            return {"results": []}
+
+        with patch("scholarradar.historical.openalex_request", side_effect=fetch):
+            result = select_historical(root / "history.sqlite3", config, budget=3, fill_quota=True)
+        self.assertEqual(result["counts"]["transfer"], 1)
+        self.assertEqual(result["counts"]["impact"], 2)
+        self.assertNotIn("W1", [item["work_id"] for item in result["papers"]])
+
     def test_backfill_resumes_an_underfilled_archive_without_rereading_papers(self):
         root = Path(self.enterContext(TemporaryDirectory()))
-        config = json.loads(CONFIG.read_text())
+        config = json.loads(CONFIG.with_name("aad.json").read_text())
         config["historical"] = {"quotas": {"classic": 1, "impact": 2, "citation": 0, "transfer": 0},
                                 "impact_searches": ["routing"]}
         config_path = root / "config.json"
@@ -62,7 +85,7 @@ class HistoricalTests(TestCase):
 
     def test_openalex_routes_feed_day_plan_and_completed_readings_leave_pool(self):
         root = Path(self.enterContext(TemporaryDirectory()))
-        config = json.loads(CONFIG.read_text())
+        config = json.loads(CONFIG.with_name("aad.json").read_text())
         config["historical"] = {"quotas": {"classic": 1, "impact": 1, "citation": 2, "transfer": 1},
                                 "classic_dois": {"10.1010/classic": "Foundational routing algorithm"},
                                 "impact_searches": ["routing"],

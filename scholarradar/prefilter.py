@@ -5,6 +5,7 @@ from collections import Counter, deque
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -16,7 +17,10 @@ from scholarradar.metadata import ID, _orcid, fetch_openalex, independent_affili
 from scholarradar.preferences import DEFAULT_USER, prefilter_relevance, score_papers
 
 
-CONFIG = Path(__file__).with_name("priority.json")
+PROFILE = os.environ.get("SCHOLARRADAR_PROFILE", "llm-serving")
+CONFIG = Path(__file__).with_name({"llm-serving": "priority.json", "aad": "aad.json"}[PROFILE])
+PROFILE_USERS = {"llm-serving": "llm-serving", "aad": DEFAULT_USER}
+PROFILE_USER = PROFILE_USERS[PROFILE]
 BATCH_SIZE = 50
 T05_WEIGHTS = {"relevance": 0.85, "history": 0.10, "institution": 0.05}
 WORDS = re.compile(r"[^\W_]+", re.UNICODE)
@@ -164,7 +168,7 @@ def _priority_weights(config, key, *, topics=None):
 
 
 def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, weights, preference,
-                author_weights, topic_weights):
+                author_weights, topic_weights, tiers):
     title = normalized(paper["title"])
     text = normalized(paper["abstract"])
     matches = [topic for topic, pattern in patterns.items() if pattern.search(title) or pattern.search(text)]
@@ -172,7 +176,21 @@ def _rank_paper(paper, metadata, priorities, patterns, mechanisms, categories, w
     title_match = any(patterns[topic].search(title) for topic in matches)
     relevance = min(1.0, round(0.32 * len(matches) + 0.10 * title_match
                               + 0.10 * (primary in categories), 4))
-    effective_relevance = relevance if preference is None else prefilter_relevance(preference)
+    if tiers and not matches:
+        relevance = 0.0
+    elif tiers:
+        # Tier dominates term frequency. Generic systems terms need an inference context.
+        relevance = max(tiers[name] for name in matches)
+        relevance += (.16 if title_match else -.08) + .04 * min(3, len(matches) - 1)
+        if re.search(r"\b(llms?|language models?|transformers?|inference|decoding|kv cache|serving)\b", title + " " + text):
+            relevance += .08
+            if re.search(r"\b(llms?|language models?|inference|decoding|kv cache|serving)\b", title):
+                relevance += .06
+        elif not title_match or primary not in categories:
+            relevance *= .45
+        relevance = min(1., round(relevance, 4))
+    effective_relevance = relevance if preference is None else round(
+        .7 * relevance + .3 * prefilter_relevance(preference), 4)
     authors = _authors(paper, metadata)
     institutions = priorities.resolve(authors, paper.get("verified_institutions", []),
                                       paper.get("inferred_institutions", []))
@@ -255,7 +273,9 @@ def _sample_exploration(rows, main, slots, seed, *, mechanism_based=False):
                                              shuffle_key(row["paper_id"])))
         else:
             candidates.sort(key=lambda row: (known(row), -row["relevance"], shuffle_key(row["paper_id"])))
-    order = sorted(by_category, key=lambda cat: (cat in main_categories,
+    theory = {"math.OC", "math.PR", "cs.DS", "cs.PF", "cs.SY", "eess.SY", "cs.DC"}
+    order = sorted(by_category, key=lambda cat: (mechanism_based and cat not in theory,
+                                                 cat in main_categories,
                                                  not mechanism_based and known(by_category[cat][0]),
                                                  shuffle_key(cat)))
     queues = deque(deque(by_category[cat]) for cat in order)
@@ -302,7 +322,7 @@ def _select(rows, eligible, limit, fraction, seed, *, mechanism_based, audit):
 
 
 def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar",
-         preference_database=None, user_id=DEFAULT_USER, preference_scores=None):
+         preference_database=None, user_id=None, preference_scores=None):
     if not isinstance(papers, list):
         raise ValueError("Expected a JSON array of papers or an arXiv Atom feed")
     daily_budget = config["daily_budget"]
@@ -331,6 +351,7 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar",
         raise ValueError("Weights must contain relevance, history and institution and sum to 1")
 
     papers = _latest(papers)
+    user_id = user_id or PROFILE_USERS[config.get("profile", "aad")]
     preferences = (preference_scores if preference_scores is not None else
                    score_papers(preference_database, papers.values(), user_id) if preference_database else {})
     metadata = (metadata or {}).get("papers", {})
@@ -341,8 +362,16 @@ def rank(papers, config, metadata=None, *, budget=None, seed="scholarradar",
     mechanisms = (_topic_patterns(config["exploration_mechanisms"])
                   if "exploration_mechanisms" in config else None)
     categories = set(config["preferred_categories"])
+    levels = {"P0": .58, "P1": .49, "P2": .41}
+    tiers = {}
+    if config.get("profile") == "llm-serving":
+        for name in patterns:
+            level = name.partition(" ")[0]
+            if level not in levels:
+                raise ValueError("LLM Serving topics require a P0, P1 or P2 prefix")
+            tiers[name] = levels[level]
     rows = [_rank_paper(p, metadata.get(pid.casefold(), {}), priorities, patterns, mechanisms,
-                       categories, weights, preferences.get(pid), author_weights, topic_weights)
+                       categories, weights, preferences.get(pid), author_weights, topic_weights, tiers)
             for pid, p in papers.items()]
     rows.sort(key=lambda row: (-row["score"], -row["relevance"], row["paper_id"]))
     limit = min(budget, len(rows))
@@ -385,7 +414,7 @@ def main():
     parser.add_argument("--budget", type=int, help="Override the frontier allocation for this run")
     parser.add_argument("--seed", default="scholarradar", help="Use a date or a batch identifier for replay")
     parser.add_argument("--database", type=Path, default=PREFERENCES_DATABASE, help="Read optional preferences from SQLite")
-    parser.add_argument("--user", default=DEFAULT_USER)
+    parser.add_argument("--user")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--metadata", type=Path, help="Read a saved OpenAlex metadata snapshot")
     source.add_argument("--fetch-openalex", type=Path, help="Fetch public OpenAlex metadata into a new snapshot")

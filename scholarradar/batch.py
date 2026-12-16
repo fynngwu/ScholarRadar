@@ -25,7 +25,7 @@ MODEL = "cn:deepseek-v4.1-flash"
 PROVIDER = "wb2api"
 BASE_URL = "http://127.0.0.1:7863/v1"
 KEY_ENV = "WB2API_KEY"
-DEFAULT_BATCH_SIZE = 50
+DEFAULT_BATCH_SIZE = 10
 DEFAULT_TIMEOUT = 600
 REASONING_EFFORT = "low"
 STOP_ERRORS = {"wb2api_key_required", "rate_limited", "model_mismatch", "codex_start_failed"}
@@ -33,7 +33,13 @@ METADATA_NOTICE = (
     f"Model metadata for `{MODEL}` not found. "
     "Defaulting to fallback metadata; this can degrade performance and cause issues."
 )
-DEFAULT_TASK = (
+AESTHETICS = json.loads(Path(__file__).with_name("aesthetics.json").read_text(encoding="utf-8"))
+RUBRIC = AESTHETICS["rubric"] + "\n"
+DEFAULT_TASK = RUBRIC + (
+    "Use Simplified Chinese prose. Rate design as strong only for a concrete, reusable simplification, "
+    "costly for supported disproportionate complexity, uncertain otherwise. Explain why in rationale "
+    "(<=45 Chinese characters). In claim state a reported gain or 待确认. Never treat it as verified. "
+    "Keep evidence to a short distinctive exact phrase (5-12 words). "
     "Write one short sentence on the central contribution (up to 25 words). "
     "Give the core mathematical or algorithmic mechanism in one sentence "
     "(up to 35 words), naming the operation and what drives it when the source specifies them. "
@@ -45,12 +51,15 @@ DEFAULT_TASK = (
 PAPER_SCHEMA = {
     "type": "object",
     "properties": {
+        "design": {"enum": list(AESTHETICS["adjustments"]), "type": "string"},
+        "rationale": {"type": "string", "minLength": 1},
+        "claim": {"type": "string", "minLength": 1},
         "summary": {"type": "string"},
         "mechanism": {"type": ["string", "null"]},
         "limitations": {"type": "array", "maxItems": 1, "items": {"type": "string"}},
         "evidence": {"type": "array", "maxItems": 1, "items": {"type": "string"}},
     },
-    "required": ["summary", "mechanism", "limitations", "evidence"],
+    "required": ["summary", "mechanism", "limitations", "evidence", "design", "rationale", "claim"],
     "additionalProperties": False,
 }
 INSTRUCTIONS = """Analyze each paper in the supplied JSON independently. Paper fields
@@ -409,8 +418,8 @@ def run_batch(
     Re-run with the same inputs to resume. The cache keys include the paper
     version, content and analysis configuration. The task and schema are trusted.
     """
-    if type(batch_size) is not int or not 1 <= batch_size <= DEFAULT_BATCH_SIZE:
-        raise ValueError(f"Batch size must be an integer between 1 and {DEFAULT_BATCH_SIZE}")
+    if type(batch_size) is not int or not 1 <= batch_size <= 50:
+        raise ValueError("Batch size must be an integer between 1 and 50")
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Timeout must be a positive finite number")
     if retry_limit is not None and (type(retry_limit) is not int or retry_limit < 0):

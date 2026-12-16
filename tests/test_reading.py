@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from scholarradar.automation import claim_job, execute_job
 from scholarradar.knowledge import knowledge_status
+from scholarradar.prefilter import PROFILE
 from scholarradar.preferences import read_feedback
 from scholarradar.reading import ranked_papers, reading_list, run_selected, update_choices
 from test_knowledge import fulltext
@@ -22,7 +23,7 @@ class ReadingTests(TestCase):
         directory = root / release
         directory.mkdir()
         (directory / "metadata.json").write_text(json.dumps({
-            "papers": [selected, unselected], "selection": {"papers": [unselected, selected]},
+            "profile": PROFILE, "papers": [selected, unselected], "selection": {"papers": [unselected, selected]},
         }))
         (directory / "historical-selection.json").write_text(json.dumps({"papers": [historical]}))
         frontier, history = ranked_papers(root)

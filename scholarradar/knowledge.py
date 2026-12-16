@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 from urllib.error import HTTPError, URLError
 
-from scholarradar.batch import DEFAULT_TIMEOUT, STOP_ERRORS, Paper, read_attempts, run_batch
+from scholarradar.batch import RUBRIC, DEFAULT_TIMEOUT, STOP_ERRORS, Paper, read_attempts, run_batch
 from scholarradar.fulltext import FullTextUnavailable, load_fulltext
 from scholarradar.metadata import ID
 from scholarradar import knowledge_graph as graph
@@ -101,14 +101,17 @@ PROBLEM_SCHEMA = _object(hypotheses=_array(_object(
     suggestion=_text(460), experiment=_text(420),
 ), 3))
 
-DEEP_TASK = """Read numbered PDF passages. Find concrete mechanisms, operations and combinations that actually
-drive the paper's methods. There is no per-paper idea quota: return as many distinct well-supported mechanisms
-as needed or zero. Describe the specific application, any reported effects and their conditions/limitations.
+DEEP_TASK = RUBRIC + """Read numbered PDF passages. Find concrete mechanisms, operations and combinations that actually
+drive the paper's methods. Focus on the most reusable simplification. Omit incidental implementation details
+and redundant variants. Return zero ideas if unsupported. Describe conditions and limitations concisely.
 Keep verified effects local to the experiment and leave complexity empty if undocumented. If reporting an effect,
-provide a separate exact supporting quote. For each item use short, contiguous quotes from numbered body
-pages with case and punctuation preserved. Prose is Simplified Chinese. Do not claim unverified outcomes."""
+provide a separate exact supporting quote with baseline and metric; otherwise omit the effect.
+For each idea copy a contiguous body phrase absent from title and abstract. Use the JSON page number,
+not the printed page. Every quote must be 20–210 characters and at most 25 words; prefer 6–12 plain words
+without formulas or line breaks. Preserve exact case, hyphenation and punctuation. No ellipses or leading
+or trailing spaces. Use short Simplified Chinese prose. Check schema bounds for each field."""
 
-DAILY_TASK = """Build a periodic table of reusable research ideas using the supplied verified reading extracts.
+DAILY_TASK = RUBRIC + """Build a periodic table of reusable research ideas using the supplied verified reading extracts.
 Separate foundations/standard methods from paper-specific applications. Prefer reuse by ID across domains.
 Before proposing an ID, test independence, transfer, irreducibility against all known names, and atomicity.
 If the name includes the source paper's object, context, mechanism combination or measured outcome, put those
@@ -131,7 +134,7 @@ concepts or applications. All prose is Simplified Chinese, except canonical Engl
 Each newly added concept needs a direct application or a meaningful link to one. Prefer fewer concepts with
 stronger explanatory value. No taxonomy-only filler."""
 
-MAINTENANCE_TASK = """Maintain the same periodic table of short canonical reusable ideas. Use only supplied IDs
+MAINTENANCE_TASK = RUBRIC + """Maintain the same periodic table of short canonical reusable ideas. Use only supplied IDs
 for edits, merges and relations. Merge genuine synonyms or duplicates only, never erase different mechanisms.
 Preserve the canonical stable ID (prefer the concept with better paper coverage). Keep official names brief.
 For weekly work, tidy duplicates, names, classification and typed relations; inspirations must be empty.

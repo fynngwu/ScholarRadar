@@ -72,11 +72,11 @@ class BatchTests(unittest.TestCase):
         with patch("scholarradar.batch.subprocess.run", side_effect=reply_to_sent_papers) as codex:
             report = run_batch(papers, self.database)
             repeated = run_batch(papers, self.database, batch_size=2)
-        self.assertEqual([attempt["requested_count"] for attempt in report["attempts"]], [50, 1])
+        self.assertEqual([attempt["requested_count"] for attempt in report["attempts"]], [10, 10, 10, 10, 10, 1])
         self.assertEqual([row["paper_id"] for row in report["papers"]], [paper.paper_id for paper in papers])
         self.assertEqual(report["coverage"], 1)
         self.assertFalse(repeated["attempts"])
-        self.assertEqual(codex.call_count, 2)
+        self.assertEqual(codex.call_count, 6)
         self.assertNotEqual(codex.call_args_list[0].kwargs["cwd"], codex.call_args_list[1].kwargs["cwd"])
         with self.assertRaisesRegex(ValueError, "between 1 and 50"):
             run_batch(papers, self.database, batch_size=51)
@@ -269,6 +269,7 @@ def event_stream(*events):
 
 def result_for(paper_id):
     return {"paper_id": paper_id, "result": {
+        "design": "uncertain", "claim": "待确认", "rationale": "待确认",
         "summary": f"Summary of {paper_id}",
         "mechanism": None,
         "limitations": [],

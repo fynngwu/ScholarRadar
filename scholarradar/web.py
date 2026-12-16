@@ -19,7 +19,8 @@ from scholarradar.catalog import compatible_day, find_papers, list_days, search_
 from scholarradar.embeddings import index_for_preferences
 from scholarradar.fulltext import MAX_PDF_BYTES
 from scholarradar.pipeline import read_day
-from scholarradar.preferences import DEFAULT_USER, read_feedback, recommend, set_feedback, set_feedback_batch, train_preferences
+from scholarradar.preferences import read_feedback, set_feedback, set_feedback_batch, train_preferences
+from scholarradar.prefilter import PROFILE, PROFILE_USER
 from scholarradar.settings import read_settings, save_settings
 from scholarradar import knowledge_graph as graph, reading, scheduler
 
@@ -120,7 +121,7 @@ def create_app(root=None, frontend=None):
         return response
 
     def with_votes(papers):
-        votes = read_feedback(database)
+        votes = read_feedback(database, PROFILE_USER)
         return [{**paper, "vote": votes.get(paper["paper_id"], 0)} for paper in papers]
 
     @service.get("/api/health")
@@ -165,11 +166,11 @@ def create_app(root=None, frontend=None):
                                        if row["paper_id"] == paper_id), None)
         if paper is None:
             raise HTTPException(404, "在归档中找不到这篇论文")
-        result = set_feedback(database, DEFAULT_USER, paper_id, body.vote)
+        result = set_feedback(database, PROFILE_USER, paper_id, body.vote)
         try:
             if body.vote and paper.get("abstract"):
                 index_for_preferences(database, [paper])
-            training = train_preferences(database)
+            training = train_preferences(database, PROFILE_USER)
         except Exception as error:
             LOGGER.exception("Vote saved but preference training is pending")
             training = {"status": "pending", "error": type(error).__name__}
@@ -181,14 +182,14 @@ def create_app(root=None, frontend=None):
             papers = reading.resolve_papers(root, [(item.paper_id, item.version) for item in body.papers])
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
-        changed = set(set_feedback_batch(database, DEFAULT_USER, [row["paper_id"] for row in papers], body.vote))
+        changed = set(set_feedback_batch(database, PROFILE_USER, [row["paper_id"] for row in papers], body.vote))
         training = {"status": "unchanged"}
         if changed:
             try:
                 rows = [row for row in papers if row["paper_id"] in changed and row.get("abstract")]
                 if body.vote and rows:
                     index_for_preferences(database, rows)
-                training = train_preferences(database)
+                training = train_preferences(database, PROFILE_USER)
             except Exception as error:
                 LOGGER.exception("Batch votes saved but preference training is pending")
                 training = {"status": "pending", "error": type(error).__name__}
@@ -196,22 +197,11 @@ def create_app(root=None, frontend=None):
 
     @service.get("/api/recommendations")
     def recommendations(limit: Annotated[int | None, Query(ge=1, le=50)] = None):
-        if scheduler.read_schedule(root)["mode"] == "manual" and (current := reading.ranked_papers(root)):
-            status = "personalized" if any("preference_probability" in paper for paper in current) else "fallback"
-            return {"status": status, "publication_date": current[0]["publication_date"],
-                    "papers": with_votes(reading.choices(root, current[:limit]))}
-        limit = limit or 20
-        catalog = sync_catalog(root)
-        ranked = recommend(database, limit=limit, catalog=catalog)
-        if ranked["papers"]:
-            sources = find_papers(catalog, [(row["paper_id"], row["version"]) for row in ranked["papers"]])
-            scored = [{**sources[key], "preference_probability": row["probability"], "preference_score": row["score"]}
-                      for row in ranked["papers"] if (key := (row["paper_id"], row["version"])) in sources]
-            if scored:
-                return {"status": "personalized", "papers": with_votes(reading.choices(root, scored))}
-        rated = [paper_id for paper_id, vote in read_feedback(database).items() if vote]
-        candidates, _ = search_papers(catalog, limit=limit, exclude=rated)
-        return {"status": "fallback", "papers": with_votes(reading.choices(root, candidates))}
+        current = reading.ranked_papers(root)
+        status = "personalized" if any("preference_probability" in paper for paper in current) else "fallback"
+        return {"status": status, "profile": PROFILE,
+                "publication_date": current[0]["publication_date"] if current else None,
+                "papers": with_votes(reading.choices(root, current[:limit]))}
 
     @service.get("/api/knowledge")
     def knowledge(q: Annotated[str, Query(max_length=300)] = "",

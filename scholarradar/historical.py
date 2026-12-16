@@ -220,7 +220,7 @@ def _select(pool, config, options, quotas, *, budget, cutoff, excluded, existing
     impact_queries = set(options.get("impact_searches", IMPACT_SEARCHES))
     lanes = {lane: [] for lane in QUOTAS}
     for work in pool.values():
-        if (work["retracted"] or not work["abstract"] or excluded.intersection(work["aliases"])
+        if (work["retracted"] or work.get("type") in {"book", "book-chapter"} or not work["abstract"] or excluded.intersection(work["aliases"])
                 or (cutoff and (not work["published_at"] or work["published_at"] >= cutoff))):
             continue
         title = normalized(work["title"])
@@ -286,8 +286,9 @@ def _select(pool, config, options, quotas, *, budget, cutoff, excluded, existing
             occupied.update(row["aliases"])
             counts[lane] += 1
     if fill_quota and len(selected) < (target := min(budget, sum(quotas.values()))):
-        # Exhausted lanes lend their slots to candidates that qualify for other enabled lanes.
-        reserves = sorted(((lane, row) for lane, rows in lanes.items() if quotas[lane] for row in rows),
+        # Only topical lanes may fill vacancies. Transfer scores use a different scale.
+        reserves = sorted(((lane, row) for lane, rows in lanes.items()
+                           if quotas[lane] and lane != "transfer" for row in rows),
                           key=lambda pair: (-pair[1]["score"], pair[1]["work_id"], pair[0]))
         for lane, row in reserves:
             if occupied.intersection(row["aliases"]):

@@ -17,7 +17,8 @@ from scholarradar.fulltext import MAX_PDF_BYTES, load_fulltext, pdf_path
 from scholarradar.historical import SELECT, _work, identity
 from scholarradar.knowledge import MAX_DEEP_READS, fulltext_results, read_deep, synthesize_day
 from scholarradar.metadata import ID, openalex_request, read_atom
-from scholarradar.pipeline import _read, latest_checkpoint
+from scholarradar.pipeline import _read, latest_checkpoint, rough_checkpoint
+from scholarradar.prefilter import PROFILE
 
 
 @contextmanager
@@ -60,10 +61,27 @@ def skipped_papers(root):
 
 
 def ranked_papers(root):
-    release = latest_checkpoint(root, "metadata.json")
-    if release is None:
+    # A re-ranked release may coexist with a frozen report for another profile.
+    for directory in sorted(root.glob("????-??-??"), reverse=True):
+        release = directory.name
+        replay = directory / PROFILE / "rough.json"
+        if replay.is_file():
+            day = _read(replay)
+        else:
+            path = directory / "metadata.json"
+            if not path.is_file():
+                continue
+            metadata = _read(path)
+            if metadata.get("profile", "aad") != PROFILE:
+                continue
+            day = rough_checkpoint(directory)
+            if not day or day.get("manual_only"):
+                break
+        return [{**row, "source": source, "publication_date": release}
+                for source, rows in (("frontier", day["papers"]), ("historical", day.get("historical_papers", [])))
+                for row in rows if row.get("selection")]
+    else:
         return []
-    metadata = _read(root / release / "metadata.json")
     originals = {_key(row): row for row in metadata["papers"]}
     frontier = [{**originals[_key(row)], **row, "source": "frontier",
                  "url": f"https://arxiv.org/abs/{row['paper_id']}v{row['version']}"}

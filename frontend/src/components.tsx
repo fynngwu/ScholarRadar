@@ -143,7 +143,7 @@ export function PaperCard({ paper, votes, prominent = false }: { paper: Paper; v
     </div> : null}
     <details className="paper-details">
       <summary>{reading ? '阅读笔记与摘要' : '查看完整摘要'}</summary>
-      <dl><FieldText name="摘要" value={paper.abstract} /><FieldText name="机制" value={reading?.mechanism} /><FieldText name="局限" value={reading?.limitations} /></dl>
+      <dl><FieldText name="摘要" value={paper.abstract} /><FieldText name="机制" value={reading?.mechanism} /><FieldText name="思想评价" value={reading?.rationale} /><FieldText name="作者声称（待核实）" value={reading?.claim} /><FieldText name="局限" value={reading?.limitations} /></dl>
       {reading?.evidence?.map((quote) => <blockquote key={quote}>{quote}</blockquote>)}
     </details>
     <div className="paper-actions">

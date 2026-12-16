@@ -39,7 +39,7 @@ class FeedbackTests(TestCase):
 
     def test_empty_and_insufficient_feedback_preserve_prefilter(self):
         papers = [paper(1, "Constraint programming for scheduling"), paper(2)]
-        config = json.loads(CONFIG.read_text())
+        config = json.loads(CONFIG.with_name("aad.json").read_text())
         baseline = rank(papers, config)
         self.assertEqual(rank(papers, config, preference_database=self.database), baseline)
         self.assertFalse(self.database.exists())
@@ -93,7 +93,7 @@ class TrainingTests(TestCase):
         train_preferences(self.database, holdout_ids=self.ids[-2:])
         good, revised = self.papers[-2], {**self.papers[-1], "abstract": "A new abstract for this version."}
         self.assertEqual(score_papers(self.database, [good, revised]).keys(), {good["paper_id"]})
-        config = json.loads(CONFIG.read_text())
+        config = json.loads(CONFIG.with_name("aad.json").read_text())
         first_institution = config["institutions"][0]["name"]
         direct = {**good, "verified_institutions": [{"name": first_institution}]}
         metadata = {"papers": {good["paper_id"]: {"authors": [{"name": "A. Example", "prior_works": 50}]}}}
