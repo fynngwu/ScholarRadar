@@ -10,24 +10,26 @@
 }
 
 :root[data-theme="dark"] {
-  --background: #0d1117;
-  --surface: #161b22;
-  --surface-secondary: #212830;
+  --background: #141314;
+  --surface: #1d1b1c;
+  --surface-secondary: #2b2829;
   --overlay: var(--surface-secondary);
-  --foreground: #e6edf3;
-  --muted: #9ba6b2;
-  --border: #30363d;
-  --separator: #262c36;
+  --foreground: #f4efed;
+  --muted: #b7adae;
+  --border: #403a3c;
+  --separator: #342f31;
   --field-background: var(--background);
   --field-border: var(--border);
   --default: var(--surface-secondary);
-  --default-foreground: #c9d1d9;
-  --accent: #79b8ff;
+  --default-foreground: #ded7d6;
+  --accent: #ff7878;
+  --accent-soft: color-mix(in oklab, var(--accent) 13%, transparent);
+  --focus: var(--accent);
   --accent-foreground: var(--background);
-  --link: #8cbcff;
+  --link: #ff9693;
   --success: #3fb950;
   --warning: #e3b341;
-  --danger: #e55361;
+  --danger: #ff936a;
   --purple: #d2a8ff;
   --purple-soft: color-mix(in oklab, var(--purple) 14%, transparent);
 }
