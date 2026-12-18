@@ -1,4 +1,4 @@
-"""Poll the latest due weekday slot while the web server is alive."""
+"""Poll the latest due slot while the web server is alive."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -34,14 +34,19 @@ def update_schedule(root, settings):
 
 def schedule_status(root):
     path = root / "schedule-status.json"
-    return _read(path) if path.is_file() else None
+    if not path.is_file():
+        return None
+    status = _read(path)
+    if status["slot"][:10] != datetime.now(SHANGHAI).date().isoformat():
+        status.pop("next_retry_at", None)
+    return status
 
 
-def due_slot(now, clock):
+def due_slot(now, clock, *, weekdays=True):
     local = now.astimezone(SHANGHAI)
     scheduled_time = time.fromisoformat(clock)
     date = local.date() - timedelta(days=local.time() < scheduled_time)
-    while date.weekday() >= 5:
+    while weekdays and date.weekday() >= 5:
         date -= timedelta(days=1)
     return datetime.combine(date, scheduled_time, SHANGHAI)
 
@@ -56,53 +61,81 @@ def _period_slots(now, clock):
         yield stage, slot, (first - timedelta(days=1)).isoformat()
 
 
-def _dispatch(root, path, slot, request):
+def _finish(path, marker, result):
+    slot = marker["slot"]
+    status = {"slot": slot, "status": result["status"], "finished_at": result["finished_at"]}
+    if result.get("error"):
+        status["error"] = result["error"]
+    if result.get("stage") == "no_release":
+        status.update(status="waiting", error=result["summary"]["warnings"][0])
+    if result.get("retryable") or status["status"] == "waiting":
+        count = marker.get("retries", 0)
+        delay = (5, 15, 30, 60)[min(count, 3)]
+        retry = datetime.fromisoformat(result["finished_at"]).astimezone(SHANGHAI) + timedelta(minutes=delay)
+        if retry.date() == datetime.fromisoformat(slot).date():
+            status.update(next_retry_at=retry.isoformat(), retries=count + 1)
+            if result.get("retryable"):
+                status["publication_date"] = result.get("publication_date")
+    _save(path, status)
+    return result
+
+
+def _dispatch(root, path, slot, request, now):
     marker = _read(path) if path.is_file() else {}
     release = None
-    if marker.get("status") == "running":
-        slot, request = marker["slot"], marker["request"]
+    running = marker.get("status") == "running"
+    if running:
+        slot = marker["slot"]
+        request = ({**request, "scheduled_for": slot} if request["stage"] == "recommend" else marker["request"])
+    same_day = marker.get("slot", "")[:10] == slot[:10]
+    retries = marker.get("retries", 0) if same_day else 0
+    if running or (same_day and marker.get("status") in {"failed", "partial"}):
         worker = _read(root / STATE) if (root / STATE).is_file() else {}
         previous = worker.get("request", {})
         if (previous.get("scheduled_for"), previous.get("stage")) == (slot, request["stage"]):
-            if not worker.get("running") and not worker.get("interrupted"):
-                _save(path, {"slot": slot, "status": worker["status"], "finished_at": worker["finished_at"]})
-                return worker
+            # Reconcile a finished worker after restart or a manual resume.
+            if (not worker.get("running") and not worker.get("interrupted")
+                    and worker["finished_at"] > marker.get("finished_at", "")):
+                return _finish(path, marker, worker)
             release = worker.get("publication_date")
-    elif marker.get("slot", "")[:10] >= slot[:10]:
-        return None
+    if not running and marker.get("slot", "")[:10] >= slot[:10]:
+        retry = marker.get("next_retry_at")
+        if not retry or not same_day or now.date().isoformat() != slot[:10] or now < datetime.fromisoformat(retry):
+            return None
+        release = marker.get("publication_date")
     lock, state = claim_job(root, release, request=request)
     if lock is None:
         return None
     try:
-        _save(path, {"slot": slot, "status": "running", "request": request, "started_at": timestamp()})
+        marker = {"slot": slot, "status": "running", "request": request, "started_at": timestamp(), "retries": retries}
+        _save(path, marker)
         result = execute_job(root, lock, state)
     finally:
         lock.close()
-    _save(path, {"slot": slot, "status": result["status"], "finished_at": result["finished_at"]})
-    return result
+    return _finish(path, marker, result)
 
 
 def tick(root, now=None):
     settings = read_schedule(root)
     if not settings["enabled"]:
         return None
-    now = now or datetime.now(SHANGHAI)
+    now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
     clock = settings["time"]
-    slot = due_slot(now, clock).isoformat(timespec="minutes")
+    slot = due_slot(now, clock, weekdays=settings["mode"] == "auto").isoformat(timespec="minutes")
     lease = try_lock(root / ".schedule.lock")
     if lease is None:
         return None
     with lease:
         daily = "auto" if settings["mode"] == "auto" else "recommend"
-        result = _dispatch(root, root / "schedule-status.json", slot, {"stage": daily, "scheduled_for": slot})
-        if result is not None:
+        result = _dispatch(root, root / "schedule-status.json", slot, {"stage": daily, "scheduled_for": slot}, now)
+        if result is not None or daily == "recommend":
             return result
         with graph_reader(root) as store:
             if store is None or not store.execute("SELECT 1 FROM concepts LIMIT 1").fetchone():
                 return None
         for stage, slot, period in _period_slots(now, clock):
             result = _dispatch(root, root / f"{stage}-schedule.json", slot,
-                               {"stage": stage, "scheduled_for": slot, "period": period})
+                               {"stage": stage, "scheduled_for": slot, "period": period}, now)
             if result is not None:
                 return result
     return None

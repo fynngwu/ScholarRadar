@@ -27,17 +27,24 @@ ARXIV_ARCHIVES = (
 )
 
 
-class EmptyRelease(ValueError):
+class PendingRelease(ValueError):
+    """Feeds are still updating or the current batch is already processed."""
+
+
+class EmptyRelease(PendingRelease):
     def __init__(self, publication_date):
-        super().__init__("arXiv returned no listings for the configured feeds")
+        super().__init__("arXiv 当前批次没有公告")
         self.publication_date = publication_date
 
 
 def download(url):
     request = Request(url, headers={"User-Agent": "ScholarRadar/0.1 (arXiv metadata)"})
     try:
-        with urlopen(request, timeout=30) as response:
+        with urlopen(request, timeout=90 if url.startswith(ATOM_API) else 30) as response:
             return response.read()
+    except OSError as error:
+        error.add_note(url.partition("?")[0])
+        raise
     finally:
         time.sleep(3)
 
@@ -49,7 +56,7 @@ def read_rss(source, category):
     publication = parsedate_to_datetime(channel.findtext("pubDate", ""))
     build = parsedate_to_datetime(channel.findtext("lastBuildDate", ""))
     if publication.tzinfo is None or build.tzinfo is None or build < publication:
-        raise ValueError(f"Unfinished RSS feed for {category}")
+        raise PendingRelease(f"Unfinished RSS feed for {category}")
     counts = Counter(dict.fromkeys(ANNOUNCEMENTS, 0))
     papers = []
     for item in channel.findall("item"):
@@ -95,7 +102,7 @@ def collect(categories, *, expected_date=None, rss_dir=None):
         if expected_date is None:
             expected_date = day
         if day != expected_date:
-            raise ValueError(f"{category} returned {day}, expected {expected_date}")
+            raise PendingRelease(f"{category} returned {day}, expected {expected_date}")
         feeds[category] = {"url": source, "last_build_at": build, "counts": dict(counts)}
         for paper in entries:
             paper_id = paper["paper_id"]

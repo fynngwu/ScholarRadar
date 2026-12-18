@@ -362,3 +362,25 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px soli
   .knowledge-tabs a { font-size: 12px; padding-inline: 7px; }
   .knowledge-filter .control { min-width: 98px; }
 }
+
+.digest { gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.digest .page-heading { padding-bottom: 6px; }
+.digest-nav, .digest-actions, .digest-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.digest-nav .digest-nav { margin-left: auto; }
+.digest :is(.digest-nav, .digest-actions) button, .digest-filters button[type=reset] { cursor: pointer; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--border); }
+.digest :is(.digest-nav, .digest-actions) button:is(:hover, [aria-pressed=true]) { background: var(--surface-secondary); border-color: var(--accent); color: var(--accent); }
+.digest button:disabled { opacity: .45; cursor: default; }
+.digest-filters input { flex: 1 1 95px; width: 0; min-width: 75px; }
+.digest-filters input:first-child { flex-grow: 2; }
+.digest-filters input[type=number] { flex: 0 1 76px; }
+.digest :is(input:not([type=checkbox]), select) { border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); padding: 6px 8px; height: 34px; font-size: 12px; }
+.digest-categories { font-size: 12px; color: var(--muted); }
+.digest-categories summary { cursor: pointer; }
+.digest-categories span { display: inline-block; margin: 6px 15px 0 0; }
+.digest .paper-card.surface { padding: 11px 16px 8px; }
+.digest .paper-card h3 { margin-top: 6px; font-size: 16px; }
+.digest .paper-select { color: var(--muted); font-size: 12px; }
+.digest-score { color: var(--accent); font-variant-numeric: tabular-nums; margin-inline: 5px; }
+.digest .paper-details { margin-top: 5px; font-size: 12px; line-height: 1.65; color: var(--default-foreground); }
+.digest .paper-actions { flex-wrap: wrap; justify-content: flex-start; padding-top: 4px; margin-top: 6px; }
+.digest .paper-actions > a { margin-left: auto; }

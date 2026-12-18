@@ -1,6 +1,6 @@
 import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Calendar, ChevronRight, Compass, Database, FileText, Magnifier, Sparkles } from '@gravity-ui/icons'
 import { Button, Card } from '@heroui/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ArchiveDay, Day, Paper, Pipeline, Statistics, Vote } from './api'
 import { api, messageFor, useResource } from './api'
@@ -235,10 +235,44 @@ function paperKey(paper: Paper) {
   return JSON.stringify(ref(paper))
 }
 
-type ReadingAction = 'rough' | 'deep' | 'synthesize' | 'skip' | 'restore' | 'save' | 'unsave'
+interface Digest {
+  dates: string[]
+  profile: string
+  publication_date: string
+  preliminary: boolean
+  categories: Record<string, number>
+  counts: Record<string, number>
+  papers: Paper[]
+  total: number
+}
+
+const views = { all: '全部前沿', picks: '每日精选', explore: '跨领域探索', history: '历史推荐', classic: '历史经典' }
+const filters = { keyword: '标题、摘要或编号', topic: '主题或分类', author: '作者', institution: '机构', minimum: '最低分', maximum: '最高分' }
+type ReadingAction = 'queue' | 'dequeue' | 'rough' | 'deep' | 'synthesize' | 'skip' | 'restore' | 'save' | 'unsave'
 
 export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; refresh: number; onVotes: (papers: Paper[], vote: Vote) => void }) {
-  const resource = useResource<{ status: string; profile: string; publication_date?: string; papers: Paper[] }>(`/recommendations${refresh ? `?revision=${refresh}` : ''}`)
+  const [params, setParams] = useState(new URLSearchParams())
+  const [shelf, setShelf] = useState('')
+  const resource = useResource<Digest>(`/digest?${params}&revision=${refresh}`, 120000)
+  const offset = Number(params.get('offset'))
+  const view = params.get('view') || 'all'
+  function change(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    next.delete('offset')
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next)
+  }
+  function filter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = new URLSearchParams(params)
+    next.delete('offset')
+    new FormData(event.currentTarget).forEach((value, key) => {
+      if (String(value).trim()) next.set(key, String(value).trim())
+      else next.delete(key)
+    })
+    setParams(next)
+  }
   const library = useResource<{ papers: Paper[] }>('/reading', 5000)
   const pipeline = useResource<Pipeline>('/pipeline', 5000)
   const [selected, setSelected] = useState<Record<string, Paper>>({})
@@ -247,6 +281,13 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const items = Object.values(selected)
+  const queued = library.data?.papers.filter(p => p.queued) ?? []
+  useEffect(() => {
+    if (pipeline.data && !pipeline.data.running) {
+      resource.reload()
+      library.reload()
+    }
+  }, [pipeline.data?.finished_at])
 
   async function act(action: ReadingAction, papers = items, ideas = includeIdeas) {
     setBusy(true)
@@ -255,10 +296,19 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
     const start = action === 'rough' || action === 'deep' || action === 'synthesize'
     try {
       await api(start ? '/pipeline' : '/reading/choices', { method: 'POST', body: JSON.stringify(start
-        ? { stage: action, papers: papers.map(ref), ...(action === 'deep' ? { include_ideas: ideas } : {}) }
+        ? { stage: action, papers: papers.map(ref), include_ideas: action === 'synthesize' || ideas }
         : { action, papers: papers.map(ref) }) })
       setMessage(action === 'synthesize' ? '思想归纳已启动。' : start ? '选读已启动。' : '选读清单已更新。')
-      setSelected({})
+      if (papers === items && start) setSelected({})
+      else if (!start) setSelected(current => {
+        const next = { ...current }
+        const field = ['queue', 'dequeue'].includes(action) ? 'queued' : ['skip', 'restore'].includes(action) ? 'skipped' : 'saved'
+        for (const paper of papers) {
+          const key = paperKey(paper)
+          if (next[key]) next[key] = { ...next[key], [field]: ['queue', 'skip', 'save'].includes(action) }
+        }
+        return next
+      })
       resource.reload()
       library.reload()
       pipeline.reload()
@@ -302,18 +352,71 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
     <span>选择</span>
     {paper.saved && <Tag>已收藏</Tag>}{paper.skipped && <Tag>已跳过</Tag>}
   </label>
-  return <>
-    <PageHeader title="个性化推荐" actions={<Link className="button-link" href="/pipeline">运行进度 <ArrowRight aria-hidden="true" /></Link>}>
-      选择要阅读的论文。收藏和跳过可在选读清单中修改。
+  function card(paper: Paper) {
+    return <div key={paperKey(paper)}>
+      <PaperCard paper={paper} votes={votes} controls={controls(paper)} actions={<div className="digest-actions">
+        {([['queued', 'queue', 'dequeue', '加入待读', '移出待读'], ['saved', 'save', 'unsave', '收藏', '取消收藏'],
+           ['skipped', 'skip', 'restore', '跳过', '恢复']] as const).map(([field, yes, no, add, remove]) =>
+          <button key={field} disabled={busy} aria-pressed={!!paper[field]} onClick={() => void act(paper[field] ? no : yes, [paper])}>{paper[field] ? remove : add}</button>)}
+      </div>} />
+      {paper.deep_result?.ideas && <details className="surface operations-card"><summary>全文精读结果</summary>
+        {paper.deep_result.ideas.map(idea => <div key={idea.title}><h3>{idea.title}</h3><p>{idea.principle}</p>
+          {idea.evidence.map(entry => <blockquote key={entry.quote}>第 {entry.page} 页 · {entry.quote}</blockquote>)}</div>)}
+      </details>}
+    </div>
+  }
+  function pagination(total: number) {
+    return <div className="digest-nav">
+      <span>{total ? `${offset + 1}–${Math.min(offset + 50, total)} / ${total}` : '0 篇'}</span>
+      <button disabled={!offset} onClick={() => change('offset', String(offset - 50))}>上一页</button>
+      <button disabled={offset + 50 >= total} onClick={() => { change('offset', String(offset + 50)); window.scrollTo(0, 0) }}>下一页</button>
+    </div>
+  }
+  const data = resource.data
+  const counts = data?.counts ?? {}
+  return <div className="digest stack">
+    <PageHeader title="每日 Digest" actions={<Link className="button-link" href="/pipeline">运行进度 <ArrowRight aria-hidden="true" /></Link>}>
+      {data?.profile === 'llm-serving' ? 'LLM Serving' : data?.profile?.toUpperCase()} · 采集 {counts.all ?? 0} 篇前沿 · 已读 {counts.read ?? 0} · 待读 {counts.queued ?? 0}
+      {data?.preliminary && ' · 初步评分，元数据补全中'}
     </PageHeader>
-    <AddPaper added={(paper) => { toggle(paper, true); library.reload(); setMessage('已加入选读清单。') }} />
-    <Card className="surface operations-card" aria-label="批量选读">
-      <h2>已选 {items.length} 篇</h2>
+    <div className="digest-nav">
+      <select aria-label="公告日期" value={params.get('date') || ''} onChange={e => { setShelf(''); change('date', e.target.value) }}>
+        <option value="">最新 {data?.dates[0]}</option>
+        {data?.dates.map(date => <option key={date}>{date}</option>)}
+      </select>
+      {Object.entries(views).map(([id, name]) => <button key={id} aria-pressed={!shelf && id === view}
+        onClick={() => { setShelf(''); change('view', id) }}>{name} {counts[id] ?? 0}</button>)}
+      <button aria-pressed={shelf === 'queue'} onClick={() => setShelf('queue')}>跨期待读 {queued.length}</button>
+      <button aria-pressed={shelf === 'library'} onClick={() => setShelf('library')}>选读记录</button>
+    </div>
+    {!shelf && <>
+      <form className="digest-filters" onSubmit={filter}>
+        {Object.entries(filters).map(([field, label]) => <input aria-label={label} placeholder={label} key={field} name={field}
+          {...(['minimum', 'maximum'].includes(field) ? { type: 'number', min: 0, max: 100, step: 'any' } : { type: 'search' })} />)}
+        <select name="state" aria-label="阅读状态">
+          <option value="">全部状态</option><option value="read">已读</option><option value="unread">未读</option>
+          <option value="queued">待读</option><option value="saved">收藏</option><option value="skipped">跳过</option>
+        </select>
+        <Button size="sm" type="submit">筛选</Button>
+        <button type="reset" onClick={() => { const next = new URLSearchParams(params); for (const k of [...Object.keys(filters), 'state', 'offset']) next.delete(k); setParams(next) }}>重置</button>
+      </form>
+      <details className="digest-categories"><summary>学科分布 · {Object.keys(data?.categories ?? {}).length} 个主分类</summary>
+        {Object.entries(data?.categories ?? {}).sort((a, b) => b[1] - a[1]).map(([name, n]) => <span key={name}>{name} {n}</span>)}
+      </details>
+    </>}
+    {shelf === 'library' && <AddPaper added={(paper) => { toggle(paper, true); library.reload(); setMessage('已加入选读清单。') }} />}
+    <div className="digest-nav">
+      <span>已选 {items.length} 篇</span>
+      <button onClick={() => (shelf === 'queue' ? queued : shelf ? library.data?.papers : data?.papers)?.forEach(p => toggle(p, true))}>选择当前列表</button>
+      {!!items.length && <button disabled={busy} onClick={() => void act('queue')}>批量加入待读</button>}
+      {!shelf && pagination(data?.total ?? 0)}
+    </div>
+    {!!items.length && <Card className="surface operations-card" aria-label="批量选读">
       <label><input type="checkbox" checked={includeIdeas} onChange={(event) => setIncludeIdeas(event.target.checked)} /> 精读结果纳入思想归纳</label>
       <div className="form-actions">
         <Button isDisabled={!items.length || busy || pipeline.data?.running} onPress={() => void act('rough')}>立即粗读</Button>
         <Button isDisabled={!items.length || busy || pipeline.data?.running} onPress={() => void act('deep')}>立即精读</Button>
-        <Button isDisabled={busy || pipeline.data?.running || !items.some((paper) => paper.include_ideas && paper.deep_run && !paper.skipped)}
+        <Button isDisabled={busy || pipeline.data?.running || !items.some((paper) => paper.deep_result && !paper.skipped)}
           onPress={() => void act('synthesize')}>归纳所选精读</Button>
         {([['save', '收藏'], ['skip', '跳过'], ['restore', '取消跳过'], ['unsave', '取消收藏']] as const).map(([action, label]) =>
           <Button key={action} variant="outline" isDisabled={!items.length || busy} onPress={() => void act(action)}>{label}</Button>)}
@@ -321,41 +424,14 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
         <Button variant="outline" isDisabled={!items.length || busy} onPress={() => void rate(-1)}>批量点踩</Button>
         <Button variant="ghost" isDisabled={!items.length} onPress={() => setSelected({})}>清空选择</Button>
       </div>
-      {message && <p className="success" role="status">{message}</p>}
-      {error && <p className="error-alert" role="alert">{error}</p>}
-    </Card>
-    <Result resource={library}>{({ papers }) => !!papers.length && <section className="stack" aria-label="选读清单">
-      <SectionHeading title="选读清单" note={`${papers.length} 篇`} />
-      {papers.map((paper) => <article className="stack" key={paperKey(paper)}>
-        <div className="form-actions">{controls(paper)}
-          <Button variant="outline" isDisabled={paper.skipped || busy || pipeline.data?.running}
-            onPress={() => void act(paper.depth ?? 'rough', [paper], paper.include_ideas ?? false)}>立即阅读</Button>
-        </div>
-        <PaperCard paper={paper} votes={votes} />
-        {!!paper.deep_result && <details className="surface operations-card"><summary>全文精读结果</summary>
-          {paper.deep_result.ideas.map((idea) => <div key={idea.title}><h3>{idea.title}</h3><p>{idea.principle}</p>
-            {idea.evidence.map((entry) => <blockquote key={entry.quote}>第 {entry.page} 页 · {entry.quote}</blockquote>)}
-          </div>)}
-        </details>}
-      </article>)}
-    </section>}</Result>
-    <Result resource={resource}>{({ status, profile, publication_date, papers }) => <>
-      <Card className="surface recommendation-note">
-        <div className="metric-icon purple"><Sparkles aria-hidden="true" /></div>
-        <div><h2>{profile === 'llm-serving' ? 'LLM Serving' : 'AAD'} · {publication_date} · {status === 'personalized' ? '个性化模型已启用' : '当前按默认优先级推荐'}</h2>
-          <p>{status === 'personalized' ? '对论文点赞或点踩，更新后续推荐。' : '在已有向量的论文中评价至少两篇（含至少一篇点赞），即可开始学习你的偏好。'}</p></div>
-      </Card>
-      {papers.length ? (publication_date ? ['frontier', 'historical'] : ['all']).map((source) => {
-        const group = source === 'all' ? papers : papers.filter((paper) => paper.source === source)
-        const title = source === 'frontier' ? '前沿论文' : source === 'historical' ? '历史论文' : undefined
-        return <section className="stack" key={source} aria-label={title}>
-          {title && <SectionHeading title={title} note={`${group.length} 篇`} />}
-          {group.map((paper) => <article className="stack" key={paperKey(paper)}>
-            {controls(paper)}<PaperCard paper={paper} votes={votes} />
-          </article>)}
-        </section>
-      })
-        : <Empty icon={Sparkles} title="暂无可推荐的论文"><Link className="text-link" href="/papers">浏览论文 <ArrowRight aria-hidden="true" /></Link></Empty>}
-    </>}</Result>
-  </>
+    </Card>}
+    {message && <p className="success" role="status">{message}</p>}
+    {error && <p className="error-alert" role="alert">{error}</p>}
+    {shelf ? <Result resource={library}>{({ papers }) => {
+      const rows = shelf === 'queue' ? queued : papers
+      return rows.length ? rows.map(card) : <Empty title="清单暂无论文"><p>在每日 Digest 中选择论文加入待读。</p></Empty>
+    }}</Result> : <Result resource={resource}>{({ papers, total }) => papers.length
+      ? <>{papers.map(card)}{pagination(total)}</>
+      : <Empty icon={Sparkles} title="暂无匹配论文"><p>可调整筛选条件或切换日期。</p></Empty>}</Result>}
+  </div>
 }

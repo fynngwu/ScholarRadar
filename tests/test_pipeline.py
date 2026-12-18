@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from scholarradar.pipeline import backfill_affiliations, main, rough_checkpoint
+from scholarradar.pipeline import backfill_affiliations, main, rough_checkpoint, run_day
 from scholarradar.prefilter import CONFIG
 from scholarradar.reading import update_choices
 from test_batch import completed
@@ -143,3 +143,26 @@ class PipelineTests(TestCase):
         status, output = self.invoke("run", "--date", self.day, "--openalex", str(openalex))
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(output)["selected"], 0)
+
+    def test_atom_timeout_resumes_only_missing_first_versions(self):
+        directory = self.root / self.day
+        directory.mkdir()
+        first, second = "2612.00123", "2612.00124"
+        papers = [{"paper_id": key, "version": "1", "primary_category": "cs.DS", "authors": []}
+                  for key in (first, second)]
+        (directory / "source.json").write_text(json.dumps({
+            "listing": {"publication_date": self.day, "papers": papers}, "config": {},
+        }))
+        atom = f'''<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+            <entry><id>https://arxiv.org/abs/{first}v1</id><published>2026-12-08T15:28:00Z</published>
+            <arxiv:primary_category term="cs.DS"/></entry></feed>'''
+
+        def interrupted(rows):
+            yield atom
+            raise TimeoutError()
+
+        with patch("scholarradar.pipeline.fetch_atom", side_effect=interrupted), self.assertRaises(TimeoutError):
+            run_day(self.root, publication_date=self.day)
+        with patch("scholarradar.pipeline.fetch_atom", side_effect=TimeoutError) as retry, self.assertRaises(TimeoutError):
+            run_day(self.root, publication_date=self.day)
+        retry.assert_called_once_with([papers[1]])

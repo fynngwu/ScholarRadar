@@ -27,6 +27,18 @@ export interface Paper {
   reading_status?: string
   selection?: string | null
   score?: number
+  publication_date?: string
+  preference_probability?: number
+  history_bonus?: number
+  institution_bonus?: number
+  author_bonus?: number
+  topic_bonus?: number
+  classic_reason?: string
+  cited_by_count?: number
+  normalized_percentile?: number
+  originality_signal?: boolean
+  queued?: boolean
+  is_read?: boolean
   vote?: Vote
   skipped?: boolean
   saved?: boolean
@@ -169,7 +181,8 @@ export interface Schedule {
   enabled: boolean
   time: string
   mode: 'auto' | 'manual'
-  last?: { slot: string; status: string; finished_at?: string } | null
+  last_recommendation?: string | null
+  last?: { slot: string; status: string; finished_at?: string; error?: string; next_retry_at?: string } | null
 }
 
 export interface Pipeline {

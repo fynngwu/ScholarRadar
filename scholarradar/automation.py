@@ -2,18 +2,20 @@
 
 import argparse
 from datetime import UTC, datetime, timedelta, timezone
+from http.client import IncompleteRead
 import json
 import logging
 import os
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
 from scholarradar.batch import USAGE_FIELDS, last_attempt_id, read_attempts
 from scholarradar.catalog import sync_catalog
-from scholarradar.daily import EmptyRelease
+from scholarradar.daily import PendingRelease
 from scholarradar.embeddings import index_for_preferences
 from scholarradar.locks import try_lock
 from scholarradar.pipeline import (
-    ARCHIVE_ROOT, _locked_archive, _read, _save, collect_day, latest_checkpoint, publish_day,
+    ARCHIVE_ROOT, _locked_archive, _read, _save, collect_day, latest_checkpoint, preview_digest, publish_day,
     recommendation_summary, recommend_day, rough_checkpoint, rough_day, run_day,
 )
 from scholarradar.preferences import load_model, train_preferences
@@ -55,7 +57,7 @@ def pipeline_status(root):
     return {**state, "running": False}
 
 
-def claim_job(root, publication_date, *, request=None, resume=False):
+def claim_job(root, publication_date, *, request=None, resume=False, manual=False):
     lock = _job_lock(root)
     if lock is None:
         return None, pipeline_status(root)
@@ -66,6 +68,11 @@ def claim_job(root, publication_date, *, request=None, resume=False):
                 raise ValueError("没有需要续跑的上次任务")
             publication_date = previous.get("publication_date")
             request = previous.get("request")
+            if manual and request["stage"] == "auto":
+                request = {**request, "stage": "recommend", "manual": True}
+            if manual and not request.get("papers") and request["stage"] in {
+                    "rough", "deep", "synthesize", "knowledge_weekly", "knowledge_monthly"}:
+                raise ValueError("请重新选择阅读或归纳任务")
         state = {"running": True, "status": "running", "stage": "collecting", "started_at": timestamp(),
                  "publication_date": publication_date, "request": request or {"stage": "auto"}}
         _save(root / STATE, state)
@@ -92,7 +99,8 @@ def _run_stage(root, request, progress, options, deep_limit):
         result = run_selected(root, stage, keys, request.get("include_ideas"), progress)
         return stage, release, result, result["partial"]
     if stage == "collect" or (stage == "recommend" and request.get("scheduled_for") and not release):
-        directory, source = collect_day(root, release, options["config_path"], options["rss_dir"], options["daily_file"])
+        directory, source = collect_day(root, release, options["config_path"], options["rss_dir"], options["daily_file"],
+                                        after=options.get("after"))
         release = directory.name
         progress("collecting", release)
         if stage == "collect":
@@ -105,15 +113,20 @@ def _run_stage(root, request, progress, options, deep_limit):
         sync_catalog(root)
         return "published", day["publication_date"], {"statistics": day["statistics"]}, False
     if stage == "synthesize" and (keys or request.get("manual") or not release):
-        selected = synthesize_selected(root, requested_date, keys)
+        selected = synthesize_selected(root, requested_date, keys, explicit=request.get("include_ideas"))
         return stage, release, selected, selected["pending"] > 0
     if not release:
         raise ValueError("请先采集论文或指定已有发布批次")
     directory = root / release
     if stage == "recommend":
         source = _read(directory / "source.json")
+        if not (directory / "metadata.json").exists():
+            papers = source["listing"]["papers"]
+            options["prepare_preferences"](papers)
+            progress("recommend", release)
+            preview_digest(root, directory, source)
         metadata, history = recommend_day(root, directory, source, **{key: options[key] for key in
-            ("openalex_path", "history_cache_only", "prepare_preferences", "backfill_history", "allow_history_shortfall")})
+            ("openalex_path", "history_cache_only", "backfill_history", "allow_history_shortfall")})
         summary = recommendation_summary(release, metadata, history)
         summary.pop("historical")
         return stage, release, summary, False
@@ -164,9 +177,10 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
             return None
 
         def prepare(papers):
-            if load_model(database, PROFILE_USER) is not None:
+            if request["stage"] == "recommend" or load_model(database, PROFILE_USER) is not None:
                 progress("embedding_candidates")
-                index(papers)
+                if index(papers) and load_model(database, PROFILE_USER) is None:
+                    train_preferences(database, PROFILE_USER)
 
         try:
             from scholarradar.reading import skipped_papers
@@ -180,6 +194,14 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                            retry_limit=1, on_progress=progress, backfill_history=True, allow_history_shortfall=True,
                            skipped=skipped_papers(root))
             request = state.get("request", {"stage": "auto"})
+            if request.get("scheduled_for") and not state["publication_date"]:
+                options["after"] = latest_checkpoint(root, "historical-selection.json")
+                if request["stage"] == "recommend":
+                    # Recover a frozen feed if the process exited before it produced a Digest.
+                    for path in sorted(root.glob("????-??-??/source.json")):
+                        directory = path.parent
+                        if not any((directory / name).exists() for name in ("metadata.json", "digest.json")):
+                            preview_digest(root, directory, _read(path))
             if request["stage"] == "auto":
                 day = run_day(root, **options, deep_limit=deep_limit)
                 release = day["publication_date"]
@@ -210,12 +232,21 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                 }},
                 "errors": [error for call in attempts for error in call["errors"]][:16],
             })
-        except EmptyRelease as release:
-            state.update(status="completed", stage="no_release", publication_date=release.publication_date,
-                         summary={"warnings": ["arXiv 当前批次没有公告，未创建归档或提交 AI 请求"]})
+        except PendingRelease as release:
+            state.update(status="completed", stage="no_release", publication_date=getattr(release, "publication_date", None),
+                         summary={"warnings": [str(release)]})
         except Exception as error:
             LOGGER.exception("Daily run failed")
-            state.update(status="failed", error=str(error))
+            message = " ".join([*getattr(error, "__notes__", []), str(error)])
+            state.update(status="failed", error=message)
+            if state["stage"] in {"collecting", "historical", "recommend"}:
+                if isinstance(error, HTTPError):
+                    state["retryable"] = error.code in {408, 429} or 500 <= error.code < 600
+                elif isinstance(error, (URLError, ConnectionError, TimeoutError, IncompleteRead)):
+                    state["retryable"] = True
+            if state["stage"] == "recommend" and state["publication_date"] and (
+                    root / state["publication_date"] / "digest.json").is_file():
+                state.update(status="partial", summary={"warnings": ["全量 Digest 已可浏览，元数据尚未补全"]})
         state.update(running=False, finished_at=timestamp())
         _save(status_path, state)
     return state

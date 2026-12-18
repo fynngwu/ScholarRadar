@@ -14,7 +14,7 @@ from scholarradar.batch import (
     AESTHETICS, DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, STOP_ERRORS,
     Paper, completed_paper_ids, run_batch,
 )
-from scholarradar.daily import add_atom, collect, fetch_atom, require_submission_dates
+from scholarradar.daily import PendingRelease, add_atom, collect, fetch_atom, require_submission_dates
 from scholarradar.embeddings import index_for_preferences
 from scholarradar.historical import identity, select_historical, title_key
 from scholarradar.knowledge import knowledge_status, read_deep, synthesize_day
@@ -70,7 +70,7 @@ def _locked_archive(root):
         yield
 
 
-def collect_day(root, day, config_path, rss_dir, daily_file):
+def collect_day(root, day, config_path, rss_dir, daily_file, *, after=None):
     day = date.fromisoformat(day).isoformat() if day else None
     if day and (checkpoint := root / day / "source.json").exists():
         return checkpoint.parent, _read(checkpoint)
@@ -91,6 +91,8 @@ def collect_day(root, day, config_path, rss_dir, daily_file):
         rank([], config)
         categories = config.get("daily_categories", config["preferred_categories"])
         source = collect(categories, expected_date=day, rss_dir=rss_dir)
+    if after and source["publication_date"] <= after:
+        raise PendingRelease(f"arXiv 尚未更新，最近已推荐 {after}")
     directory = root / source["publication_date"]
     directory.mkdir(exist_ok=True)
     return directory, _checkpoint(directory / "source.json", lambda: {"listing": source, "config": config})
@@ -136,8 +138,17 @@ def _rank_with_affiliations(root, papers, config, openalex, release, preferences
 
 def _enrich_and_rank(source, config, openalex_path, database, prepare_preferences=None):
     papers = [paper.copy() for paper in source["papers"]]
+    cache = database.parent / source["publication_date"] / "atom.json"
+    resolved = _read(cache) if cache.is_file() else {}
+    for paper in papers:
+        if paper["paper_id"] in resolved:
+            paper.update(resolved[paper["paper_id"]])
     missing = [paper for paper in papers if not paper.get("submitted_at")]
-    add_atom(missing, fetch_atom(missing))
+    for page in fetch_atom(missing):
+        add_atom(missing, [page])
+        resolved = {row["paper_id"]: {"submitted_at": row["submitted_at"], "authors": row["authors"]}
+                    for row in missing if row.get("submitted_at")} | resolved
+        _save(cache, resolved)
     require_submission_dates(papers)
     openalex = _read(openalex_path) if openalex_path else fetch_openalex(papers)
     if not isinstance(openalex, dict) or not isinstance(openalex.get("papers"), dict):
@@ -352,6 +363,14 @@ def _discover(root, config, *, budget, cutoff, frontier=(), refresh=True, existi
                              refresh=refresh, existing=existing, fill_quota=fill_quota)
 
 
+def preview_digest(root, directory, source):
+    config, papers = source["config"], source["listing"]["papers"]
+    ranked = rank(papers, config, seed=directory.name, preference_database=root / "analysis.sqlite3")
+    history = _discover(root, config, budget=config["historical_budget"], cutoff=directory.name,
+                        frontier=papers, refresh=False, fill_quota=True)
+    _save(directory / "digest.json", {"papers": ranked["papers"], "historical": history["papers"]})
+
+
 def recommend_day(root, directory, source, *, openalex_path=None, history_cache_only=False,
                   prepare_preferences=None, backfill_history=False, allow_history_shortfall=False):
     config, listing = source["config"], source["listing"]
@@ -420,7 +439,7 @@ def rough_day(root, directory, source, metadata, historical, *, backfill_history
     return snapshot
 
 
-def run_day(root=ARCHIVE_ROOT, *, publication_date=None, config_path=CONFIG, rss_dir=None,
+def run_day(root=ARCHIVE_ROOT, *, publication_date=None, after=None, config_path=CONFIG, rss_dir=None,
             daily_file=None, openalex_path=None, batch_size=DEFAULT_BATCH_SIZE, timeout=DEFAULT_TIMEOUT,
             plan_only=False, history_cache_only=False, prepare_preferences=None, retry_limit=None,
             on_progress=None, backfill_history=False, allow_history_shortfall=False, skipped=None, deep_limit=0):
@@ -430,7 +449,7 @@ def run_day(root=ARCHIVE_ROOT, *, publication_date=None, config_path=CONFIG, rss
     root = Path(root)
     progress = on_progress or (lambda *_: None)
     with _locked_archive(root):
-        directory, source = collect_day(root, publication_date, config_path, rss_dir, daily_file)
+        directory, source = collect_day(root, publication_date, config_path, rss_dir, daily_file, after=after)
         release = directory.name
         progress("historical", release)
         metadata, historical = recommend_day(root, directory, source, openalex_path=openalex_path,

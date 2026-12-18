@@ -15,7 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.concurrency import run_in_threadpool
 
 from scholarradar.automation import claim_job, configured_root, execute_job, pipeline_status
-from scholarradar.catalog import compatible_day, find_papers, list_days, search_papers, sync_catalog
+from scholarradar.catalog import compatible_day, list_days, search_papers, sync_catalog
 from scholarradar.embeddings import index_for_preferences
 from scholarradar.fulltext import MAX_PDF_BYTES
 from scholarradar.pipeline import read_day
@@ -85,7 +85,7 @@ class Schedule(StrictInput):
 
 class ReadingChoices(StrictInput):
     papers: Annotated[list[PaperRef], Field(min_length=1)]
-    action: Literal["skip", "restore", "save", "unsave"]
+    action: Literal["skip", "restore", "save", "unsave", "queue", "dequeue"]
 
 
 class Reference(StrictInput):
@@ -160,12 +160,10 @@ def create_app(root=None, frontend=None):
     @service.put("/api/feedback")
     def feedback(body: Feedback):
         paper_id = body.paper_id.strip()
-        key = (paper_id, None)
-        found = find_papers(sync_catalog(root), [key])
-        paper = found.get(key) or next((row for row in (*reading.reading_list(root), *reading.ranked_papers(root))
-                                       if row["paper_id"] == paper_id), None)
-        if paper is None:
-            raise HTTPException(404, "在归档中找不到这篇论文")
+        try:
+            paper, = reading.resolve_papers(root, [(paper_id, None)])
+        except ValueError as error:
+            raise HTTPException(404, "在归档中找不到这篇论文") from error
         result = set_feedback(database, PROFILE_USER, paper_id, body.vote)
         try:
             if body.vote and paper.get("abstract"):
@@ -194,6 +192,19 @@ def create_app(root=None, frontend=None):
                 LOGGER.exception("Batch votes saved but preference training is pending")
                 training = {"status": "pending", "error": type(error).__name__}
         return {"changed": len(changed), "vote": body.vote, "training": training}
+
+    @service.get("/api/digest")
+    def digest(date: CalendarDate | None = None, view: Literal["all", "picks", "explore", "history", "classic"] = "all",
+               minimum: Annotated[float, Query(ge=0, le=100)] = 0, maximum: Annotated[float, Query(ge=0, le=100)] = 100,
+               topic: str = "", institution: str = "", author: str = "", keyword: str = "", state: str = "",
+               offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=100)] = 50):
+        try:
+            result = reading.digest(root, date.isoformat() if date else None, view, minimum, maximum,
+                                    topic, institution, author, keyword, state, offset, limit)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        result["papers"] = with_votes(result["papers"])
+        return result
 
     @service.get("/api/recommendations")
     def recommendations(limit: Annotated[int | None, Query(ge=1, le=50)] = None):
@@ -263,7 +274,8 @@ def create_app(root=None, frontend=None):
 
     @service.get("/api/schedule")
     def schedule():
-        return {**scheduler.read_schedule(root), "last": scheduler.schedule_status(root)}
+        return {**scheduler.read_schedule(root), "last": scheduler.schedule_status(root),
+                "last_recommendation": max(reading.digest_dates(root), default=None)}
 
     @service.put("/api/schedule")
     def set_schedule(body: Schedule):
@@ -316,13 +328,13 @@ def create_app(root=None, frontend=None):
         body = body or PipelineRequest()
         release = body.date.isoformat() if body.date else None
         manual = scheduler.read_schedule(root)["mode"] == "manual"
-        if not body.resume and manual and body.stage in {"auto", "rough", "deep"} and not body.papers:
+        if not body.resume and manual and (body.stage == "auto" or (body.stage in {"rough", "deep"} and not body.papers)):
             raise HTTPException(422, "请在推荐页选择论文并启动选读")
         if body.papers and body.stage not in {"rough", "deep", "synthesize"}:
             raise HTTPException(422, "仅粗读、精读和归纳接受论文选择")
         try:
             request = {**body.model_dump(exclude={"date", "resume"}), "manual": manual}
-            lock, state = claim_job(root, release, request=request, resume=body.resume)
+            lock, state = claim_job(root, release, request=request, resume=body.resume, manual=manual)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
         if lock is None:

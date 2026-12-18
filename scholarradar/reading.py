@@ -1,8 +1,9 @@
 """Manage explicit reading choices and reuse the daily readers for selected papers."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing, contextmanager
 from datetime import date
+from functools import lru_cache
 from hashlib import sha256
 import json
 from urllib.parse import unquote, urlencode, urlsplit
@@ -31,6 +32,11 @@ def _store(root):
             saved INTEGER NOT NULL DEFAULT 0, depth TEXT NOT NULL DEFAULT 'rough',
             include_ideas INTEGER NOT NULL DEFAULT 0, rough TEXT, deep_run TEXT,
             PRIMARY KEY (paper_id, version))""")
+        if "queued" not in {column[1] for column in store.execute("PRAGMA table_info(reading)")}:
+            with store:
+                store.execute("BEGIN IMMEDIATE")
+                if not store.execute("SELECT 1 FROM pragma_table_info('reading') WHERE name='queued'").fetchone():
+                    store.execute("ALTER TABLE reading ADD COLUMN queued INTEGER NOT NULL DEFAULT 0")
         yield store
 
 
@@ -38,10 +44,11 @@ def reading_list(root):
     if not (root / "reading.sqlite3").is_file():
         return []
     with _store(root) as store:
-        rows = store.execute("SELECT paper, imported, skipped, saved, depth, include_ideas, rough, deep_run FROM reading")
+        rows = store.execute("SELECT paper, imported, skipped, saved, depth, include_ideas, rough, deep_run, queued FROM reading")
         return [{**json.loads(paper), "imported": bool(imported), "skipped": bool(skipped), "saved": bool(saved),
                  "depth": depth, "include_ideas": bool(include), "reading": json.loads(rough) if rough else None,
-                 "deep_run": deep_run} for paper, imported, skipped, saved, depth, include, rough, deep_run in rows]
+                 "deep_run": deep_run, "queued": bool(queued)}
+                for paper, imported, skipped, saved, depth, include, rough, deep_run, queued in rows]
 
 
 def _key(paper):
@@ -50,8 +57,8 @@ def _key(paper):
 
 def choices(root, papers):
     items = {_key(row): row for row in reading_list(root)}
-    fields = ("imported", "skipped", "saved", "depth", "include_ideas", "deep_run")
-    return [{**paper, **{key: item[key] for key in fields},
+    fields = ("imported", "skipped", "saved", "queued", "depth", "include_ideas", "deep_run")
+    return [{**paper, **{key: item[key] for key in fields if item[key] is not None},
              "reading": item["reading"] or paper.get("reading")} if (item := items.get(_key(paper))) else paper
             for paper in papers]
 
@@ -61,45 +68,158 @@ def skipped_papers(root):
 
 
 def ranked_papers(root):
-    # A re-ranked release may coexist with a frozen report for another profile.
-    for directory in sorted(root.glob("????-??-??"), reverse=True):
-        release = directory.name
+    # Preserve the curated endpoint, including profile-specific replay reports.
+    for release in digest_dates(root):
+        directory = root / release
         replay = directory / PROFILE / "rough.json"
         if replay.is_file():
             day = _read(replay)
         else:
             path = directory / "metadata.json"
-            if not path.is_file():
-                continue
-            metadata = _read(path)
-            if metadata.get("profile", "aad") != PROFILE:
-                continue
             day = rough_checkpoint(directory)
             if not day or day.get("manual_only"):
-                break
+                profile, rows = digest_rows(root, release)
+                if profile == PROFILE:
+                    return [row for row in rows if row.get("selection") or row["source"] == "historical"]
+                continue
+            if path.exists() and _read(path).get("profile", "aad") != PROFILE:
+                continue
         return [{**row, "source": source, "publication_date": release}
                 for source, rows in (("frontier", day["papers"]), ("historical", day.get("historical_papers", [])))
                 for row in rows if row.get("selection")]
+    return []
+
+
+def digest_dates(root):
+    return sorted({path.parent.name for name in ("metadata.json", "digest.json")
+                   for path in root.glob(f"????-??-??/{name}")}, reverse=True)
+
+
+def digest_rows(root, release):
+    directory = root / release
+    files = ("metadata.json", "digest.json", "atom.json", "historical-selection.json", "rough.json", "day.json")
+    return _digest(directory, tuple(p.stat().st_mtime_ns if p.exists() else 0 for p in map(directory.joinpath, files)))
+
+
+@lru_cache(maxsize=3)
+def _digest(directory, revisions):
+    release = directory.name
+    history = []
+    if revisions[0]:
+        metadata = _read(directory / "metadata.json")
+        originals, ranks = metadata["papers"], metadata["selection"]["papers"]
+        profile = metadata.get("profile", "aad")
     else:
-        return []
-    originals = {_key(row): row for row in metadata["papers"]}
-    frontier = [{**originals[_key(row)], **row, "source": "frontier",
-                 "url": f"https://arxiv.org/abs/{row['paper_id']}v{row['version']}"}
-                for row in metadata["selection"]["papers"] if row.get("selection")]
-    path = root / release / "historical-selection.json"
-    historical = [{**row, "source": "historical"} for row in _read(path)["papers"]] if path.is_file() else []
-    return [{**row, "publication_date": release} for row in (*frontier, *historical)]
+        source = _read(directory / "source.json")
+        preview = _read(directory / "digest.json")
+        originals, ranks, history = source["listing"]["papers"], preview["papers"], preview["historical"]
+        profile = source["config"].get("profile", "aad")
+        if revisions[2]:
+            atom = _read(directory / "atom.json")
+            for row in originals:
+                row.update(atom.get(row["paper_id"], {}))
+    by_id = {_key(row): row for row in originals}
+    day = rough_checkpoint(directory) or {}
+    notes = {_key(row): row for row in (*day.get("papers", []), *day.get("historical_papers", []))}
+    if revisions[3]:
+        history = _read(directory / "historical-selection.json")["papers"]
+    rows = []
+    for source, group in (("frontier", ranks), ("historical", history)):
+        for row in group:
+            key = _key(row)
+            paper = {**by_id.get(key, {}), **row, "version": key[1], "source": source, "publication_date": release}
+            if source == "frontier":
+                paper["url"] = f"https://arxiv.org/abs/{key[0]}v{key[1]}"
+            if key in notes:
+                paper.update({field: notes[key][field] for field in ("reading", "reading_status") if field in notes[key]})
+            rows.append(paper)
+    rows.sort(key=lambda row: -row.get("score", 0))
+    return profile, rows
+
+
+def digest(root, release, view, minimum, maximum, topic, institution, author, keyword, state, offset, limit):
+    dates = digest_dates(root)
+    release = release or (dates[0] if dates else None)
+    if release and release not in dates:
+        raise ValueError("该日期暂无 Digest")
+    profile, rows = digest_rows(root, release) if release else (PROFILE, [])
+    deep = {release: fulltext_results(root, release)} if release else {}
+    counts = Counter()
+    categories = Counter()
+    matches = []
+    for original in choices(root, rows):
+        row = dict(original)
+        if row["paper_id"] in deep[release]:
+            row["deep_run"] = release
+        run = row.get("deep_run")
+        if run and run not in deep:
+            deep[run] = fulltext_results(root, run)
+        row["deep_result"] = deep.get(run, {}).get(row["paper_id"])
+        historical = row["source"] == "historical"
+        views = ["history"] if historical else ["all"]
+        if not historical:
+            categories[row.get("primary_category") or "其他"] += 1
+            if row.get("selection"):
+                views.append("picks")
+        if row.get("selection") in ("exploration", "transfer"):
+            views.append("explore")
+        if row.get("selection") == "classic":
+            views.append("classic")
+        read = bool(row["deep_result"] or (row.get("reading") or {}).get("result")
+                    or row.get("reading_status") == "completed")
+        row["is_read"] = read
+        states = ["read" if read else "unread", *(k for k in ("queued", "saved", "skipped") if row.get(k))]
+        counts.update(views)
+        if not historical:
+            counts.update(states)
+        score = round(max(0, min(100, row.get("score", 0) * 100)), 2)
+        if view not in views or not minimum <= score <= maximum or (state and state not in states):
+            continue
+        topics = [*row.get("categories", []), *row.get("matched_topics", []), *row.get("matched_mechanisms", [])]
+        if topic and topic.casefold() not in " ".join(topics).casefold():
+            continue
+        authors = row.get("authors", [])
+        if author and author.casefold() not in " ".join(a if isinstance(a, str) else a["name"] for a in authors).casefold():
+            continue
+        if institution:
+            names = [i["name"] for field in ("institutions", "verified_institutions") for i in row.get(field, [])]
+            for a in authors:
+                if isinstance(a, dict):
+                    names.extend(a.get("affiliations", []))
+                    names.extend(i["name"] for i in a.get("institutions", []))
+            if institution.casefold() not in " ".join(names).casefold():
+                continue
+        if keyword and keyword.casefold() not in " ".join(row.get(k, "") for k in ("title", "abstract", "paper_id")).casefold():
+            continue
+        matches.append(row)
+    return {"dates": dates, "publication_date": release, "profile": profile, "counts": counts,
+            "categories": categories, "total": len(matches), "papers": matches[offset:offset+limit],
+            "preliminary": bool(release and not (root / release / "metadata.json").exists())}
 
 
 def resolve_papers(root, keys):
     keys = list(dict.fromkeys(keys))
-    found = {_key(row): row for row in (*ranked_papers(root), *reading_list(root))}
-    missing = [key for key in keys if key not in found]
+    found = {_key(row): row for row in reading_list(root)}
+    for key in keys:
+        if key[1] is None:
+            match = next((paper for (pid, _), paper in found.items() if pid == key[0]), None)
+            if match:
+                found[key] = match
+    missing = set(keys) - found.keys()
+    for release in digest_dates(root):
+        if not missing:
+            break
+        for row in digest_rows(root, release)[1]:
+            key = _key(row)
+            if key in missing or (key[0], None) in missing:
+                target = key if key in missing else (key[0], None)
+                found[target] = row
+                missing.remove(target)
     if missing:
-        found.update(find_papers(sync_catalog(root), missing))
+        found.update(find_papers(sync_catalog(root), list(missing)))
     if any(key not in found for key in keys):
         raise ValueError("部分论文版本已不在推荐或归档中")
-    return [found[key] for key in keys]
+    return [dict(found[key]) for key in keys]
 
 
 def _upsert(store, paper):
@@ -109,7 +229,8 @@ def _upsert(store, paper):
 
 def update_choices(root, keys, action):
     column, value = {"skip": ("skipped", 1), "restore": ("skipped", 0),
-                     "save": ("saved", 1), "unsave": ("saved", 0)}[action]
+                     "save": ("saved", 1), "unsave": ("saved", 0),
+                     "queue": ("queued", 1), "dequeue": ("queued", 0)}[action]
     papers = resolve_papers(root, keys)
     with _store(root) as store, store:
         for paper in papers:
@@ -184,6 +305,12 @@ def run_selected(root, stage, keys, include_ideas, progress):
     with _store(root) as store, store:
         for paper in papers:
             _upsert(store, paper)
+        if stage == "deep":
+            for row in papers:
+                if not row.get("deep_run") and row["paper_id"] in fulltext_results(root, row["publication_date"]):
+                    row["deep_run"] = row["publication_date"]
+                    store.execute("UPDATE reading SET deep_run=? WHERE paper_id=? AND version=?",
+                                  (row["deep_run"], *_key(row)))
     progress("rough_reading" if stage == "rough" else "deep")
     if stage == "rough":
         inputs = [Paper(*_key(row), row["title"], row["abstract"]) for row in papers if row.get("abstract")]
@@ -223,10 +350,13 @@ def run_selected(root, stage, keys, include_ideas, progress):
     return {"chosen": len(papers), "completed": completed, "partial": completed != len(papers)}
 
 
-def synthesize_selected(root, release=None, keys=()):
+def synthesize_selected(root, release=None, keys=(), *, explicit=False):
     groups = {}
-    for row in reading_list(root):
-        if (row["deep_run"] and row["include_ideas"] and not row["skipped"]
+    rows = resolve_papers(root, keys) if keys and explicit else reading_list(root)
+    for row in rows:
+        if keys and explicit and not row.get("deep_run") and row["paper_id"] in fulltext_results(root, row["publication_date"]):
+            row["deep_run"] = row["publication_date"]
+        if (row.get("deep_run") and ((keys and explicit) or row["include_ideas"]) and not row.get("skipped")
                 and (release is None or row["publication_date"] == release) and (not keys or _key(row) in keys)):
             groups.setdefault(row["deep_run"], []).append(row)
     pending = 0

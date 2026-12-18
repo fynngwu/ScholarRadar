@@ -12,10 +12,10 @@ import { ArchivePage, Daily, Papers, Recommendations } from './reading'
 
 const navigation = [
   { name: '阅读', items: [
-    { path: '/', label: '科研日报', icon: BookOpen },
+    { path: '/', label: '每日 Digest', icon: Star },
     { path: '/archive', label: '历史归档', icon: Archive },
     { path: '/papers', label: '论文检索', icon: Magnifier },
-    { path: '/recommendations', label: '个性化推荐', icon: Star },
+    { path: '/daily', label: '科研日报', icon: BookOpen },
   ] },
   { name: '研究', items: [
     { path: '/knowledge', label: '科研知识库', icon: Database },
@@ -60,7 +60,7 @@ export function App() {
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null)
   const [feedbackRevision, setFeedbackRevision] = useState(0)
   const archivedDate = /^\/archive\/(\d{4}-\d{2}-\d{2})$/.exec(route.path)?.[1]
-  const currentPath = archivedDate ? '/archive' : route.path
+  const currentPath = archivedDate ? '/archive' : route.path === '/recommendations' ? '/' : route.path
   const pageName = navigation.flatMap((group) => group.items).find((item) => item.path === currentPath)?.label || '页面未找到'
   const query = route.path === '/papers' ? route.params.get('q') || '' : ''
   const menu = useRef<HTMLElement>(null)
@@ -118,9 +118,10 @@ export function App() {
   function page() {
     if (archivedDate) return <Daily date={archivedDate} votes={votes} />
     switch (route.path) {
-      case '/': return <Daily date="latest" votes={votes} />
+      case '/daily': return <Daily date="latest" votes={votes} />
       case '/archive': return <ArchivePage />
       case '/papers': return <Papers key={query} params={route.params} votes={votes} />
+      case '/':
       case '/recommendations': return <Recommendations votes={votes} refresh={feedbackRevision} onVotes={(papers, vote) => {
         setValues((current) => ({ ...current, ...Object.fromEntries(papers.map((paper) => [paper.paper_id, vote])) }))
         setFeedbackRevision((revision) => revision + 1)
@@ -129,7 +130,7 @@ export function App() {
       case '/inspirations': return <Inspirations />
       case '/settings': return <SettingsPage />
       case '/pipeline': return <PipelinePage resource={pipeline} />
-      default: return <Empty title="页面未找到"><Link href="/" className="text-link">返回科研日报 <ArrowRight aria-hidden="true" /></Link></Empty>
+      default: return <Empty title="页面未找到"><Link href="/" className="text-link">返回每日 Digest <ArrowRight aria-hidden="true" /></Link></Empty>
     }
   }
 

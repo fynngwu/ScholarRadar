@@ -125,3 +125,27 @@ class ReadingTests(TestCase):
             self.assertEqual(result["summary"]["pending"], 0)
             synthesize.assert_called_once()
             self.assertEqual(synthesize.call_args.kwargs["allowed_ids"], expected)
+
+    def test_digest_includes_unselected_versions_across_dates_and_persists_queue(self):
+        from scholarradar.reading import digest, resolve_papers
+        root = Path(self.enterContext(TemporaryDirectory()))
+        for day in ("16", "17"):
+            directory = root / f"2026-12-{day}"
+            directory.mkdir()
+            papers = [{"paper_id": f"2612.{day}{n:03}", "version": "1", "title": f"Paper {n}",
+                       "abstract": "KV cache", "authors": [{"name": "Li", "affiliations": ["University"]}],
+                       "primary_category": "cs.DC", "matched_topics": ["Serving"], "score": n / 100,
+                       "selection": "relevance" if n >= 21 else None} for n in range(51)]
+            (directory / "metadata.json").write_text(json.dumps({
+                "profile": PROFILE, "papers": papers, "selection": {"papers": papers},
+            }))
+        keys = [("2612.16000", "1"), ("2612.17000", "1")]
+        update_choices(root, keys, "queue")
+        self.assertTrue(all(row["queued"] for row in resolve_papers(root, keys)))
+        page = digest(root, None, "all", 0, 100, "", "", "", "", "", 50, 50)
+        self.assertEqual((page["total"], page["counts"]["picks"], page["counts"]["queued"]), (51, 30, 1))
+        self.assertEqual(page["papers"][0]["paper_id"], keys[1][0])
+        older = digest(root, "2026-12-16", "all", 0, 1, "serving", "univ", "li", "cache", "queued", 0, 50)
+        self.assertEqual([p["paper_id"] for p in older["papers"]], [keys[0][0]])
+        update_choices(root, keys[:1], "dequeue")
+        self.assertEqual([r["queued"] for r in resolve_papers(root, keys)], [False, True])

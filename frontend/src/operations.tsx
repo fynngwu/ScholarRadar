@@ -7,6 +7,7 @@ import { api, messageFor, useResource } from './api'
 import { formatNumber, formatTime, Link, PageHeader, Result, Status } from './components'
 
 const statuses: Record<string, { label: string; tone?: 'good' | 'warning' | 'bad' | 'active' }> = {
+  waiting: { label: '等待 arXiv 更新', tone: 'warning' },
   idle: { label: '等待运行' },
   running: { label: '运行中', tone: 'active' },
   completed: { label: '已完成', tone: 'good' },
@@ -90,7 +91,7 @@ export function PipelinePage({ resource }: { resource: Resource<Pipeline> }) {
                 onPress={() => void start(stage)}>{label}</Button>)}
             <Button variant="outline" isDisabled={disabled || !['partial', 'failed'].includes(resource.data?.status ?? '')}
               onPress={() => void start('auto', true)}>续跑上次任务</Button>
-            <Link className="button-link" href="/recommendations">人工选读 <ArrowRight aria-hidden="true" /></Link>
+            <Link className="button-link" href="/">人工选读 <ArrowRight aria-hidden="true" /></Link>
           </div>
         </div>
       </Card>
@@ -132,7 +133,7 @@ function draftFrom(settings: Settings): SettingDraft {
 }
 
 const settingGroups = [
-  { title: '每日阅读配额', note: '控制两个来源每日最多入选的论文数。', fields: [
+  { title: '每日精选配额', note: '控制两个来源每日最多入选的论文数。', fields: [
     { key: 'frontier', label: '前沿论文', max: 30, unit: '篇', step: 1 },
     { key: 'historical', label: '历史论文', max: 20, unit: '篇', step: 1 },
   ] },
@@ -200,7 +201,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
 export function SettingsPage() {
   const resource = useResource<Settings>('/settings')
   const schedule = useResource<Schedule>('/schedule', 30000)
-  return <><PageHeader title="筛选设置">调整阅读配额、排序权重及探索概率。已建立选题的批次沿用原设置。</PageHeader>
+  return <><PageHeader title="筛选设置">精选配额不限制 Digest 浏览和人工选读。已建立选题的批次沿用原设置。</PageHeader>
     <Result resource={schedule}>{(initial) => <ScheduleForm initial={initial} />}</Result>
     <Result resource={resource}>{(initial) => <SettingsForm initial={initial} />}</Result>
   </>
@@ -228,13 +229,17 @@ function ScheduleForm({ initial }: { initial: Schedule }) {
   return <Card className="surface operations-card">
     <h2>自动运行</h2>
     <form className="form-stack" onSubmit={save}>
-      <label><input type="checkbox" checked={settings.enabled} onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })} /> 启用工作日自动运行</label>
+      <label><input type="checkbox" checked={settings.enabled} onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })} /> 启用{settings.mode === 'manual' ? '每日' : '工作日'}自动运行</label>
       <label className="control"><span>北京时间</span><input type="time" required value={settings.time}
         onChange={(event) => setSettings({ ...settings, time: event.target.value })} /></label>
       <label className="control"><span>运行模式</span><select value={settings.mode} onChange={(event) =>
         setSettings({ ...settings, mode: event.target.value === 'manual' ? 'manual' : 'auto' })}>
-        <option value="auto">全自动阅读和发布</option><option value="manual">自动采集和推荐，人工选读</option>
+        <option value="auto">全自动阅读和发布</option><option value="manual">每日 Digest · 人工选读</option>
       </select></label>
+      <p>最近成功推荐 {initial.last_recommendation ?? '暂无'}</p>
+      {initial.last?.error && <p role="status">{initial.last.error}</p>}
+      {initial.enabled && initial.last?.next_retry_at &&
+        <p>下次重试 {formatTime(initial.last.next_retry_at)}</p>}
       {!!initial.last && <p>最近计划运行 {formatTime(initial.last.slot)} · {statuses[initial.last.status]?.label ?? initial.last.status}</p>}
       {message && <p className="success" role="status">{message}</p>}
       {error && <p className="error-alert" role="alert">{error}</p>}
