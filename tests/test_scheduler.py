@@ -107,7 +107,7 @@ class SchedulerTests(TestCase):
             self.assertIsNone(tick(root, now + timedelta(hours=1)))
             collect.assert_called_once()
 
-    def test_manual_digest_indexes_every_candidate_and_never_runs_period_reviews(self):
+    def test_manual_digest_skips_training_and_never_runs_period_reviews(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         update_schedule(root, {"enabled": True, "mode": "manual", "time": "10:20"})
         with sqlite3.connect(database(root)) as store:
@@ -117,11 +117,10 @@ class SchedulerTests(TestCase):
         papers = [{"paper_id": "2704.01234", "version": "1", "title": "Inference", "abstract": "Serving",
                    "primary_category": "cs.DC", "authors": [], "submitted_at": "2027-04-29T00:00:00Z"}]
         with (patch("scholarradar.pipeline.collect", return_value={"publication_date": "2027-04-30", "papers": papers}),
-              patch("scholarradar.automation.index_for_preferences", return_value={"encoded": 1}) as index,
-              patch("scholarradar.automation.train_preferences") as train,
+              patch("scholarradar.preferences.train_preferences") as train,
               patch("scholarradar.pipeline._discover", return_value={"papers": [], "errors": []}),
               patch("scholarradar.pipeline._enrich_and_rank", return_value={
-                  "selection": {"batches": [], "reading_budget": {"historical": 0}}, "papers": papers}),
+                  "selection": {"papers": papers, "batches": [], "reading_budget": {"historical": 0}}, "papers": papers}),
               patch("scholarradar.batch._run_codex") as dsf,
               patch("scholarradar.knowledge.review_period") as review):
             result = tick(root, now)
@@ -129,8 +128,7 @@ class SchedulerTests(TestCase):
             self.assertEqual(result["summary"]["usage"]["sessions"], 0)
             self.assertTrue((root / "2027-04-30/digest.json").exists())
             self.assertIsNone(tick(root, now))
-            index.assert_called_once_with(root / "analysis.sqlite3", papers)
-            train.assert_called_once()
+            train.assert_not_called()
             dsf.assert_not_called()
             review.assert_not_called()
 

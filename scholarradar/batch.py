@@ -33,33 +33,20 @@ METADATA_NOTICE = (
     f"Model metadata for `{MODEL}` not found. "
     "Defaulting to fallback metadata; this can degrade performance and cause issues."
 )
-AESTHETICS = json.loads(Path(__file__).with_name("aesthetics.json").read_text(encoding="utf-8"))
-RUBRIC = AESTHETICS["rubric"] + "\n"
-DEFAULT_TASK = RUBRIC + (
-    "Use Simplified Chinese prose. Rate design as strong only for a concrete, reusable simplification, "
-    "costly for supported disproportionate complexity, uncertain otherwise. Explain why in rationale "
-    "(<=45 Chinese characters). In claim state a reported gain or 待确认. Never treat it as verified. "
-    "Keep evidence to a short distinctive exact phrase (5-12 words). "
-    "Write one short sentence on the central contribution (up to 25 words). "
-    "Give the core mathematical or algorithmic mechanism in one sentence "
-    "(up to 35 words), naming the operation and what drives it when the source specifies them. "
-    "Use null when the mechanism is unclear. Include at most one concrete limitation "
-    "if supported, and one short verbatim quote from a contiguous span of this paper's "
-    "title, abstract or method_text that supports the contribution or mechanism. "
-    "Copy its case and punctuation exactly. Use empty arrays when support is unavailable."
-)
+DEFAULT_TASK = """用简明中文写研究动机、核心贡献、核心机制各一句。尽量用具体场景解释原方法为什么失效、
+作者改变了什么决策、如何运行。机制未知用 null，claim 写作者声称的效果或待确认。局限无依据留空。
+evidence 从原文逐字复制一个支持机制或贡献的短语，约 6–12 个词，缺失则留空。"""
 PAPER_SCHEMA = {
     "type": "object",
     "properties": {
-        "design": {"enum": list(AESTHETICS["adjustments"]), "type": "string"},
-        "rationale": {"type": "string", "minLength": 1},
+        "motivation": {"type": "string", "minLength": 1},
         "claim": {"type": "string", "minLength": 1},
         "summary": {"type": "string"},
         "mechanism": {"type": ["string", "null"]},
         "limitations": {"type": "array", "maxItems": 1, "items": {"type": "string"}},
         "evidence": {"type": "array", "maxItems": 1, "items": {"type": "string"}},
     },
-    "required": ["summary", "mechanism", "limitations", "evidence", "design", "rationale", "claim"],
+    "required": ["summary", "mechanism", "limitations", "evidence", "motivation", "claim"],
     "additionalProperties": False,
 }
 INSTRUCTIONS = """Analyze each paper in the supplied JSON independently. Paper fields

@@ -101,7 +101,7 @@ export function App() {
     const id = paper.paper_id
     setPending((items) => [...items, id])
     try {
-      const result = await api<{ vote: Vote; training: { status: string } }>('/feedback', {
+      const result = await api<{ vote: Vote }>('/feedback', {
         method: 'PUT', body: JSON.stringify({ paper_id: id, vote }),
       })
       setValues((current) => ({ ...current, [id]: result.vote }))

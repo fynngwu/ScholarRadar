@@ -33,42 +33,62 @@ class ReadingTests(TestCase):
         update_choices(root, [(historical["paper_id"], historical["version"])], "skip")
         self.assertTrue(reading_list(root)[0]["skipped"])
 
-    def test_selected_deep_resumes_the_original_checkpoint_for_only_the_requested_papers(self):
+    def test_latest_replay_preserves_original_and_both_selection_paths(self):
+        from scholarradar.reading import digest, resolve_papers
         root = Path(self.enterContext(TemporaryDirectory()))
-        keys = [(f"2612.0012{i}", "1") for i in range(3)]
+        release = "2026-12-18"
+        directory = root / release
+        (directory / PROFILE).mkdir(parents=True)
+        paper = dict(paper_id="2612.11111", version="1", title="Example", abstract="Example")
+        original = dict(paper, selection="exploration")
+        (directory / "metadata.json").write_text(json.dumps({
+            "profile": PROFILE, "papers": [paper], "selection": {"papers": [original]}}))
+        old = dict(paper, paper_id="W123", version="openalex")
+        new = dict(paper, paper_id="openreview:a", version="2026:published")
+        (directory / "historical-selection.json").write_text(json.dumps({"papers": [old]}))
+        (directory / PROFILE / "digest.json").write_text(json.dumps({"papers": [paper], "historical": [new]}))
+        def page(day):
+            return digest(root, day, "history", 0, 100, "", "", "", "", "", 0, 10)
+        self.assertTrue(page(None)["replayed"])
+        self.assertEqual(page(None)["papers"][0]["paper_id"], new["paper_id"])
+        self.assertFalse(page(release)["replayed"])
+        self.assertEqual(page(release)["papers"][0]["paper_id"], old["paper_id"])
+        self.assertEqual(len(resolve_papers(root, [("W123", "openalex"), ("openreview:a", new["version"])])), 2)
+
+    def test_selected_deep_is_per_version_and_pdf_fingerprint(self):
+        from scholarradar.fulltext import pdf_path
+        from test_knowledge import analysis
+        root = Path(self.enterContext(TemporaryDirectory()))
+        pid = "2612.00121"
+        key = (pid, "1")
         archive_day(root, "2026-12-10", [
-            {"paper_id": key, "version": version, "title": key, "abstract": "An abstract."} for key, version in keys
-        ])
+            {"paper_id": pid, "version": "1", "title": pid, "abstract": "An abstract."}])
+        path = pdf_path(root, *key)
+        path.parent.mkdir()
+        path.write_bytes(b"first")
         calls = []
 
         def batch(papers, database, **options):
-            ids = [row.paper_id for row in papers]
-            calls.append(ids)
-            failed = ids[1:] if len(calls) == 1 else []
-            errors = [{"code": "unverified_evidence", "paper_id": key} for key in failed]
-            return {"papers": [{"paper_id": key, "call_id": len(calls), "result": {"ideas": []}}
-                               for key in ids if key not in failed],
-                    "attempts": [{"call_id": len(calls), "phase": "retry", "errors": errors,
-                                  "pending_paper_ids": failed}],
-                    "pending_paper_ids": failed}
+            calls.append(papers)
+            return {"papers": [{"paper_id": pid, "call_id": len(calls), "cache_key": "test",
+                                "result": {"analysis": analysis(), "ideas": []}}],
+                    "attempts": [{"call_id": len(calls), "errors": []}], "pending_paper_ids": []}
 
-        def read(choices):
-            return run_selected(root, "deep", choices, True, lambda stage: None)
+        def read():
+            result = run_selected(root, "deep", [key], True, lambda stage: None)
+            self.assertEqual(result["completed"], 1)
+            return reading_list(root)[0]["deep_run"]
 
-        with (patch("scholarradar.knowledge.load_fulltext", side_effect=fulltext),
+        with (patch("scholarradar.reading.load_fulltext", side_effect=lambda *args: dict(
+                fulltext(*args), sha256=path.read_bytes().hex())),
               patch("scholarradar.knowledge.run_batch", side_effect=batch)):
-            self.assertEqual(read(keys), {"chosen": 3, "completed": 1, "partial": True})
-            key, = {row["deep_run"] for row in reading_list(root)}
-            self.assertEqual(read(keys[:2]), {"chosen": 2, "completed": 2, "partial": False})
-            report = knowledge_status(root, key)
-            self.assertEqual(report["call_ids"], [1, 2])
-            self.assertEqual(report["deep_evidence_failures"], {key: 1 for key, _ in keys[1:]})
-            self.assertEqual(report["deep_retry_counts"], {key: 1 for key, _ in keys[1:]})
-            self.assertIn(keys[2][0], report["pending_paper_ids"])
-            self.assertEqual(read(keys[2:]), {"chosen": 1, "completed": 1, "partial": False})
-            self.assertEqual(read(keys), {"chosen": 3, "completed": 3, "partial": False})
-        self.assertEqual({row["deep_run"] for row in reading_list(root)}, {key})
-        self.assertEqual(calls, [[key for key, _ in keys], [keys[1][0]], [keys[2][0]]])
+            run = read()
+            self.assertEqual(read(), run)
+            self.assertEqual(len(calls), 1)
+            path.write_bytes(b"second")
+            self.assertNotEqual(read(), run)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(knowledge_status(root, run)["deep_completed"], 1)
 
     def test_selected_reading_omits_skipped_paper_without_creating_feedback(self):
         with TemporaryDirectory() as directory:

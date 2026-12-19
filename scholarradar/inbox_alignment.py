@@ -53,7 +53,7 @@ def compare(digest, daily, config, *, ranked=None, other_days=(), arxiv_metadata
 
     ranking_source = "saved_rank" if ranked is not None else "keyword_replay"
     if ranked is None:
-        ranked = rank(papers, config, seed=daily["publication_date"])
+        ranked = rank(papers, config)
     local_rows = {row["paper_id"]: row for row in ranked["papers"]}
     if local_rows.keys() != available.keys() or len(ranked["papers"]) != len(available):
         raise ValueError("The saved ranking and this release must have the same unique arXiv IDs")
@@ -78,10 +78,8 @@ def compare(digest, daily, config, *, ranked=None, other_days=(), arxiv_metadata
         if local is not None:
             if local["selection"]:
                 reason = local["selection"]
-            elif local.get("selection_relevance", local.get("preference_relevance", local["relevance"])) >= config["minimum_relevance"]:
+            elif local.get("match"):
                 reason = "relevance_budget"
-            elif local.get("matched_mechanisms"):
-                reason = "exploration_capacity"
             else:
                 reason = "below_relevance_gate"
         elif not paper_id:
@@ -110,7 +108,7 @@ def compare(digest, daily, config, *, ranked=None, other_days=(), arxiv_metadata
             "other_arxiv_releases": releases,
             "local_score": local["score"] if local else None,
             "local_signals": ({key: local[key] for key in
-                               ("relevance", "institution_bonus", "history_bonus", "matched_topics",
+                               ("score", "match", "matched_topics",
                                 "matched_mechanisms", "preference_probability", "author_bonus", "topic_bonus")
                                if key in local}
                               if local else None),

@@ -16,11 +16,10 @@ from starlette.concurrency import run_in_threadpool
 
 from scholarradar.automation import claim_job, configured_root, execute_job, pipeline_status
 from scholarradar.catalog import compatible_day, list_days, search_papers, sync_catalog
-from scholarradar.embeddings import index_for_preferences
 from scholarradar.fulltext import MAX_PDF_BYTES
 from scholarradar.pipeline import read_day
-from scholarradar.preferences import read_feedback, set_feedback, set_feedback_batch, train_preferences
-from scholarradar.prefilter import PROFILE, PROFILE_USER
+from scholarradar.preferences import read_feedback, set_feedback, set_feedback_batch
+from scholarradar.prefilter import PROFILE
 from scholarradar.settings import read_settings, save_settings
 from scholarradar import knowledge_graph as graph, reading, scheduler
 
@@ -38,18 +37,9 @@ class Feedback(StrictInput):
     vote: Annotated[int, Field(strict=True, ge=-1, le=1)]
 
 
-class Weights(StrictInput):
-    relevance: Annotated[float, Field(ge=0, le=1)]
-    history: Annotated[float, Field(ge=0, le=1)]
-    institution: Annotated[float, Field(ge=0, le=1)]
-
-
 class Settings(StrictInput):
     frontier_budget: Annotated[int, Field(strict=True, ge=0, le=30)]
-    historical_budget: Annotated[int, Field(strict=True, ge=0, le=20)]
-    exploration_fraction: Annotated[float, Field(ge=0, le=0.5)]
-    minimum_relevance: Annotated[float, Field(ge=0, le=1)]
-    weights: Weights
+    historical_budget: Annotated[int, Field(strict=True, ge=0, le=5)]
 
 
 class PaperRef(StrictInput):
@@ -121,7 +111,7 @@ def create_app(root=None, frontend=None):
         return response
 
     def with_votes(papers):
-        votes = read_feedback(database, PROFILE_USER)
+        votes = read_feedback(database, PROFILE)
         return [{**paper, "vote": votes.get(paper["paper_id"], 0)} for paper in papers]
 
     @service.get("/api/health")
@@ -164,15 +154,7 @@ def create_app(root=None, frontend=None):
             paper, = reading.resolve_papers(root, [(paper_id, None)])
         except ValueError as error:
             raise HTTPException(404, "在归档中找不到这篇论文") from error
-        result = set_feedback(database, PROFILE_USER, paper_id, body.vote)
-        try:
-            if body.vote and paper.get("abstract"):
-                index_for_preferences(database, [paper])
-            training = train_preferences(database, PROFILE_USER)
-        except Exception as error:
-            LOGGER.exception("Vote saved but preference training is pending")
-            training = {"status": "pending", "error": type(error).__name__}
-        return {**result, "training": training}
+        return set_feedback(database, PROFILE, paper_id, body.vote)
 
     @service.put("/api/feedback/batch")
     def batch_feedback(body: BatchFeedback):
@@ -180,18 +162,8 @@ def create_app(root=None, frontend=None):
             papers = reading.resolve_papers(root, [(item.paper_id, item.version) for item in body.papers])
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
-        changed = set(set_feedback_batch(database, PROFILE_USER, [row["paper_id"] for row in papers], body.vote))
-        training = {"status": "unchanged"}
-        if changed:
-            try:
-                rows = [row for row in papers if row["paper_id"] in changed and row.get("abstract")]
-                if body.vote and rows:
-                    index_for_preferences(database, rows)
-                training = train_preferences(database, PROFILE_USER)
-            except Exception as error:
-                LOGGER.exception("Batch votes saved but preference training is pending")
-                training = {"status": "pending", "error": type(error).__name__}
-        return {"changed": len(changed), "vote": body.vote, "training": training}
+        changed = set(set_feedback_batch(database, PROFILE, [row["paper_id"] for row in papers], body.vote))
+        return {"changed": len(changed), "vote": body.vote}
 
     @service.get("/api/digest")
     def digest(date: CalendarDate | None = None, view: Literal["all", "picks", "explore", "history", "classic"] = "all",
@@ -209,8 +181,7 @@ def create_app(root=None, frontend=None):
     @service.get("/api/recommendations")
     def recommendations(limit: Annotated[int | None, Query(ge=1, le=50)] = None):
         current = reading.ranked_papers(root)
-        status = "personalized" if any("preference_probability" in paper for paper in current) else "fallback"
-        return {"status": status, "profile": PROFILE,
+        return {"status": "ranked", "profile": PROFILE,
                 "publication_date": current[0]["publication_date"] if current else None,
                 "papers": with_votes(reading.choices(root, current[:limit]))}
 

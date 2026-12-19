@@ -86,7 +86,7 @@ def replay(database, digest, daily, config, *, user_id=DEFAULT_USER, holdout_ids
     candidates = daily["papers"]
     candidate_ids = {paper["paper_id"] for paper in candidates}
     holdout = candidate_ids.union(ids(digest["papers"]), holdout_ids)
-    baseline = rank(candidates, config, seed=daily["publication_date"])
+    baseline = rank(candidates, config)
     rows = baseline["papers"]
     order = [row["paper_id"] for row in rows]
     keyword = agreement(digest, candidate_ids, order, {row["paper_id"] for row in rows if row["selection"]})

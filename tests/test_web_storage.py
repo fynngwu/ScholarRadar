@@ -3,7 +3,6 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -73,18 +72,17 @@ class WorkerTests(unittest.TestCase):
                 self.assertEqual(result["publication_date"], "2026-12-09")
                 self.assertTrue(pipeline_status(root)["running"])
 
-    def test_daily_worker_reuses_a_valid_preference_model(self):
+    def test_daily_worker_excludes_preference_training(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             lock, state = claim_job(root, "2026-12-10")
             day = {"publication_date": "2026-12-10", "papers": [], "statistics": {"pending_paper_ids": []}}
             with (patch("scholarradar.automation.run_day", return_value=day),
-                  patch("scholarradar.automation.load_model", return_value=SimpleNamespace(training={"dimensions": 256})),
-                  patch("scholarradar.automation.train_preferences") as train):
+                  patch("scholarradar.preferences.train_preferences") as train):
                 result = execute_job(root, lock, state)
             train.assert_not_called()
             self.assertEqual(result["status"], "completed")
-            self.assertEqual(result["summary"]["preferences"], {"dimensions": 256, "status": "reused"})
+            self.assertNotIn("preferences", result["summary"])
 
 
 class GraphProjectionTests(unittest.TestCase):

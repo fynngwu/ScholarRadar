@@ -1,123 +1,15 @@
 {
   "profile": "llm-serving",
-  "daily_budget": 50,
   "frontier_budget": 30,
-  "historical_budget": 20,
-  "exploration_fraction": 0.2,
-  "exploration_audit": false,
-  "minimum_relevance": 0.35,
-  "weights": {"relevance": 0.85, "history": 0.05, "institution": 0.1},
-  "preferred_categories": ["cs.DC", "cs.PF", "cs.AR", "cs.OS", "cs.LG", "cs.CL", "cs.SY"],
-  "daily_categories": ["cs", "math", "eess", "stat", "econ", "q-bio", "q-fin", "astro-ph", "physics", "quant-ph"],
-  "exploration_mechanisms": {
-    "数学结构": ["invariant subspace", "symmetry reduction", "equivalent formulation", "low rank approximation", "sparsity pattern", "convex relaxation"],
-    "数据结构": ["amortized analysis", "data structure", "cache oblivious", "locality sensitive hashing", "incremental updates", "sublinear time"],
-    "运筹优化": ["online scheduling", "online algorithms", "competitive ratio", "primal dual", "decomposition algorithm", "resource allocation"],
-    "排队论": ["queueing", "queuing", "heavy traffic", "queue length", "service time", "work stealing"],
-    "控制理论": ["feedback control", "model predictive control", "lyapunov drift", "adaptive control", "optimal control"],
-    "跨领域复用": ["adaptive mesh refinement", "early stopping", "memoization", "temporal locality", "spatial locality", "importance sampling", "multiscale decomposition"]
+  "historical_budget": 5,
+  "preferred_categories": ["cs", "math", "eess", "stat", "econ", "q-bio", "q-fin", "astro-ph", "physics", "quant-ph"],
+  "interests": {
+    "异构协同": 30,
+    "多卡并行": 25,
+    "动态放置": 15,
+    "混部共享": 10,
+    "MoE 调度": 10,
+    "其他方向": 10
   },
-  "topics": {
-    "P0 推理服务": ["LLM serving", "LLM inference", "large language model serving", "large language model inference", "inference serving", "serving LLMs", "serving large language models", "LLM decoding", "inference engine", "inference systems", "MTP serving", "vLLM", "SGLang"],
-    "P0 PD 分离与资源分配": ["prefill", "disaggregated inference", "disaggregated serving", "prefill decode disaggregation", "dynamic resource allocation", "GPU allocation", "GPU provisioning", "GPU sharing"],
-    "P0 异构 GPU": ["heterogeneous GPUs", "heterogeneous GPU", "heterogeneous accelerators", "heterogeneous clusters", "cross vendor GPU", "multi vendor GPU", "GPU scheduling", "mixed GPU", "heterogeneous inference"],
-    "P0 请求调度": ["request scheduling", "request routing", "continuous batching", "dynamic batching", "inflight batching", "batch scheduling", "load balancing", "admission control"],
-    "P1 KV 缓存": ["KV cache", "KV caches", "KV caching", "prefix caching", "prefix reuse", "key value cache", "KV transfer", "KV offloading", "KV compression"],
-    "P1 分布式推理": ["distributed inference", "tensor parallelism", "pipeline parallelism", "expert parallelism", "multi GPU inference", "parallel decoding", "collective communication"],
-    "P1 算子与访存": ["GPU kernel", "GPU kernels", "CUDA kernels", "kernel fusion", "kernel generation", "memory bandwidth", "memory bound", "memory traffic", "flashattention", "matrix multiplication", "low precision GEMM", "attention kernel"],
-    "P1 服务质量": ["time to first token", "time per output token", "TTFT", "TPOT", "goodput", "SLO attainment", "tail latency", "inter token latency"],
-    "P2 推测解码": ["speculative decoding", "speculative sampling", "draft model", "draft trees", "multi token prediction"],
-    "P2 量化与稀疏": ["LLM quantization", "weight quantization", "activation quantization", "quantized LLMs", "low bit quantization", "mixed precision quantization", "sparse computation", "sparse attention", "structured sparsity"],
-    "P2 性能建模": ["performance modeling", "performance modelling", "output length prediction", "predicting output lengths", "latency prediction", "inference cost"]
-  },
-  "institutions": [
-    {"name": "Massachusetts Institute of Technology", "ror": "https://ror.org/042nb2s44", "aliases": ["MIT CSAIL"], "priority": 0.85},
-    {"name": "Stanford University", "aliases": ["Leland Stanford Junior University"], "priority": 0.85},
-    {"name": "Carnegie Mellon University", "aliases": ["Carnegie Mellon"], "priority": 0.85},
-    {"name": "Tsinghua University", "aliases": ["清华大学"], "priority": 0.8},
-    {"name": "University of Oxford", "aliases": ["Oxford University"], "priority": 0.8},
-    {"name": "University of California, Berkeley", "aliases": ["UC Berkeley", "University of California Berkeley"], "priority": 0.85},
-    {"name": "ETH Zurich", "aliases": ["ETH Zürich", "Swiss Federal Institute of Technology Zurich"], "priority": 0.8},
-    {"name": "Google Research", "aliases": ["Google AI Research"], "priority": 0.8, "fields": {"cs.AI": 0.95, "cs.LG": 0.95}},
-    {"name": "Google DeepMind", "aliases": ["DeepMind"], "priority": 0.8, "fields": {"cs.AI": 0.95, "cs.LG": 0.95}},
-    {"name": "Microsoft Research", "aliases": ["Microsoft Research Asia", "Microsoft Research Cambridge"], "priority": 0.8, "fields": {"cs.DS": 0.95}},
-    {"name": "IBM Research", "aliases": ["IBM Research Zurich", "IBM Research Zürich"], "priority": 0.65, "fields": {"cs.AR": 0.9}},
-    {"name": "NVIDIA Research", "aliases": ["NVIDIA"], "priority": 0.7, "fields": {"cs.DC": 0.95, "cs.AR": 0.95, "cs.PF": 0.95}},
-    {"name": "Zuse Institute Berlin", "aliases": ["Konrad-Zuse-Zentrum für Informationstechnik Berlin"], "priority": 0.35, "fields": {"math.OC": 1.0, "cs.DS": 0.95}},
-    {"name": "Inria", "aliases": ["Institut national de recherche en informatique et en automatique"], "priority": 0.6, "fields": {"cs.DS": 0.95, "cs.DC": 0.9}},
-    {"name": "Centrum Wiskunde & Informatica", "aliases": ["Centrum Wiskunde en Informatica"], "priority": 0.45, "fields": {"math.OC": 0.9, "cs.DS": 0.9}},
-    {"name": "Purple Mountain Observatory", "ror": "https://ror.org/02eb4t121", "aliases": ["紫金山天文台"], "priority": 0.25, "fields": {"astro-ph.IM": 0.9}},
-    {"name": "Jet Propulsion Laboratory", "aliases": ["NASA Jet Propulsion Laboratory"], "priority": 0.4, "fields": {"astro-ph.IM": 0.9}},
-    {"name": "Max Planck Institute for Astrophysics", "aliases": ["Max-Planck-Institut für Astrophysik"], "priority": 0.4, "fields": {"astro-ph.IM": 0.9}}
-  ],
-  "historical": {
-    "classic_dois": {
-      "10.1145/3600006.3613165": "vLLM / PagedAttention",
-      "10.48550/arxiv.2401.09670": "DistServe",
-      "10.48550/arxiv.2403.02310": "Sarathi-Serve",
-      "10.48550/arxiv.2504.03648": "AIBrix",
-      "10.48550/arxiv.2508.19559": "HeteroScale",
-      "10.48550/arxiv.2407.00023": "Preble",
-      "10.48550/arxiv.2405.05465": "Vidur",
-      "10.48550/arxiv.2408.12757": "NanoFlow",
-      "10.1109/isca59077.2024.00019": "Splitwise",
-      "10.1145/3676641.3715996": "POD-Attention",
-      "10.1109/hpec62836.2024.10938426": "LLM inference survey",
-      "10.1145/3773772": "Mooncake"
-    },
-    "impact_searches": [
-      "\"LLM serving\"",
-      "\"LLM inference\"",
-      "\"KV cache\"",
-      "\"speculative decoding\"",
-      "\"GPU scheduling\"",
-      "\"Orca\" \"generative\" \"serving\""
-    ],
-    "transfer_searches": {
-      "queueing networks": {
-        "terms": [
-          "queueing networks"
-        ],
-        "fields": [
-          "Computer Science",
-          "Mathematics",
-          "Decision Sciences",
-          "Engineering"
-        ]
-      },
-      "online scheduling": {
-        "terms": [
-          "online scheduling"
-        ],
-        "fields": [
-          "Computer Science",
-          "Mathematics",
-          "Decision Sciences",
-          "Engineering"
-        ]
-      },
-      "cache replacement": {
-        "terms": [
-          "cache replacement"
-        ],
-        "fields": [
-          "Computer Science",
-          "Mathematics",
-          "Decision Sciences",
-          "Engineering"
-        ]
-      },
-      "feedback control": {
-        "terms": [
-          "feedback control"
-        ],
-        "fields": [
-          "Computer Science",
-          "Mathematics",
-          "Decision Sciences",
-          "Engineering"
-        ]
-      }
-    }
-  }
+  "conferences": {"NeurIPS": [2025], "ICML": [2026], "ICLR": [2026]}
 }

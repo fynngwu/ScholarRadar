@@ -269,7 +269,7 @@ def event_stream(*events):
 
 def result_for(paper_id):
     return {"paper_id": paper_id, "result": {
-        "design": "uncertain", "claim": "待确认", "rationale": "待确认",
+        "motivation": "待确认", "claim": "待确认",
         "summary": f"Summary of {paper_id}",
         "mechanism": None,
         "limitations": [],

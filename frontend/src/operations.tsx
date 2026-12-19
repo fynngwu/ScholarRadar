@@ -112,39 +112,18 @@ export function PipelinePage({ resource }: { resource: Resource<Pipeline> }) {
 interface SettingDraft {
   frontier: string
   historical: string
-  exploration: string
-  minimum: string
-  relevance: string
-  institution: string
-  history: string
-}
-
-function percent(value: number) {
-  return String(Math.round(value * 10000) / 100)
 }
 
 function draftFrom(settings: Settings): SettingDraft {
   return {
     frontier: String(settings.frontier_budget), historical: String(settings.historical_budget),
-    exploration: percent(settings.exploration_fraction), minimum: percent(settings.minimum_relevance),
-    relevance: percent(settings.weights.relevance), institution: percent(settings.weights.institution),
-    history: percent(settings.weights.history),
   }
 }
 
 const settingGroups = [
   { title: '每日精选配额', note: '控制两个来源每日最多入选的论文数。', fields: [
     { key: 'frontier', label: '前沿论文', max: 30, unit: '篇', step: 1 },
-    { key: 'historical', label: '历史论文', max: 20, unit: '篇', step: 1 },
-  ] },
-  { title: '筛选权重', note: '三项之和应为 100%。', fields: [
-    { key: 'relevance', label: '研究相关性', max: 100, unit: '%', step: 0.01 },
-    { key: 'institution', label: '机构履历', max: 100, unit: '%', step: 0.01 },
-    { key: 'history', label: '作者履历', max: 100, unit: '%', step: 0.01 },
-  ] },
-  { title: '探索与门槛', note: '门槛用于常规筛选，探索席位为跨领域线索保留空间。', fields: [
-    { key: 'exploration', label: '探索席位比例', max: 50, unit: '%', step: 0.01 },
-    { key: 'minimum', label: '最低相关性', max: 100, unit: '%', step: 0.01 },
+    { key: 'historical', label: '顶会论文', max: 5, unit: '篇', step: 1 },
   ] },
 ] as const
 
@@ -158,18 +137,11 @@ function SettingsForm({ initial }: { initial: Settings }) {
   async function submit(event: FormEvent) {
     event.preventDefault()
     setNotice('')
-    const weightTotal = Number(draft.relevance) + Number(draft.institution) + Number(draft.history)
-    if (Math.abs(weightTotal - 100) > 0.000001) {
-      setError('相关性、机构与作者三项权重之和应为 100%。')
-      return
-    }
     setError('')
     setSaving(true)
     try {
       const settings = await api<Settings>('/settings', { method: 'PUT', body: JSON.stringify({
         frontier_budget: Number(draft.frontier), historical_budget: Number(draft.historical),
-        exploration_fraction: Number(draft.exploration) / 100, minimum_relevance: Number(draft.minimum) / 100,
-        weights: { relevance: Number(draft.relevance) / 100, institution: Number(draft.institution) / 100, history: Number(draft.history) / 100 },
       }) })
       const updated = draftFrom(settings)
       setSaved(updated)
@@ -189,6 +161,10 @@ function SettingsForm({ initial }: { initial: Settings }) {
           onChange={(event) => { setDraft({ ...draft, [key]: event.target.value }); setNotice('') }} /><span className="input-unit" aria-hidden="true">{unit}</span></span>
       </label>)}</div>
     </Card>)}
+    <Card className="surface operations-card">
+      <h2>研究兴趣参考</h2><p>仅供对照，不按比例补足。作者和机构不参与排序。</p>
+      {Object.entries(initial.interests).map(([name, value]) => <p key={name}>{name} · {value}%</p>)}
+    </Card>
     {notice && <p className="success" role="status">{notice}</p>}
     {error && <p className="error-alert" role="alert">{error}</p>}
     <div className="form-actions">

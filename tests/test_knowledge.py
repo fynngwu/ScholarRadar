@@ -44,8 +44,13 @@ def application(ideas, refs, domains=None):
             "conditions": ["界单调"], "effect": "", "effect_evidence": ""}
 
 
+def analysis():
+    return {name: {"text": "有据", "evidence": [1]}
+            for name in DEEP_SCHEMA["properties"]["analysis"]["properties"]}
+
+
 def response(inputs, value, call_id):
-    return {"papers": [{"paper_id": item.paper_id, "call_id": call_id, "result": value} for item in inputs],
+    return {"papers": [{"paper_id": item.paper_id, "call_id": call_id, "cache_key": "test", "result": value} for item in inputs],
             "attempts": [{"call_id": call_id, "errors": []}], "pending_paper_ids": []}
 
 
@@ -62,12 +67,12 @@ class KnowledgeTests(unittest.TestCase):
 
         def batch(inputs, database, *, result_schema, **options):
             if result_schema == DEEP_SCHEMA:
-                value = {"ideas": [{**idea("保留界"), "evidence": [{"page": 3, "quote": QUOTE}]}]}
+                value = {"analysis": analysis(), "ideas": [{**idea("保留界"), "evidence": [1]}]}
             else:
                 payload = json.loads(inputs[0].abstract)
                 self.assertEqual(len(payload["readings"]), 2)
                 value = {"concepts": [], "applications": [], "relations": []}
-            return {"papers": [{"paper_id": row.paper_id, "call_id": 1, "result": value} for row in inputs],
+            return {"papers": [{"paper_id": row.paper_id, "call_id": 1, "cache_key": "test", "result": value} for row in inputs],
                     "attempts": [], "pending_paper_ids": []}
 
         with patch("scholarradar.knowledge.run_batch", side_effect=batch) as calls:
@@ -99,9 +104,9 @@ class KnowledgeTests(unittest.TestCase):
                 # More than two candidate mechanisms survive the deep-reading schema.
                 self.assertNotIn("maxItems", DEEP_SCHEMA["properties"]["ideas"])
                 candidate = idea(item.title)
-                bad = {"ideas": [{**candidate, "evidence": [{"page": 2, "quote": QUOTE}]}]}
+                bad = {"analysis": analysis(), "ideas": [{**candidate, "evidence": [2]}]}
                 self.assertFalse(accept_result(item, bad))
-                value = {"ideas": [{**candidate, "evidence": [{"page": 3, "quote": QUOTE}]} for _ in range(3)]}
+                value = {"analysis": analysis(), "ideas": [{**candidate, "evidence": [1]} for _ in range(3)]}
             else:
                 payload = json.loads(item.abstract)
                 self.assertEqual(len(payload["readings"]), 3)
@@ -201,7 +206,7 @@ class KnowledgeTests(unittest.TestCase):
                "historical_papers": [classic], "featured_paper_ids": [first["paper_id"], second["paper_id"]]}
 
         def batch(inputs, database, **options):
-            return {"papers": [{"paper_id": item.paper_id, "call_id": 1, "result": {"ideas": []}}
+            return {"papers": [{"paper_id": item.paper_id, "call_id": 1, "cache_key": "test", "result": {"analysis": analysis(), "ideas": []}}
                                for item in inputs], "attempts": [], "pending_paper_ids": []}
 
         def pdf(root, row):
@@ -234,7 +239,7 @@ class KnowledgeTests(unittest.TestCase):
                 attempts = [{"call_id": 1, "errors": errors}, {"call_id": 2, "errors": errors}]
                 return {"papers": [{"paper_id": key, "result": None}], "attempts": attempts,
                         "pending_paper_ids": [key]}
-            return {"papers": [{"paper_id": key, "call_id": 3, "result": {"ideas": []}}],
+            return {"papers": [{"paper_id": key, "call_id": 3, "cache_key": "test", "result": {"analysis": analysis(), "ideas": []}}],
                     "attempts": [{"call_id": 3, "errors": []}], "pending_paper_ids": []}
 
         with (TemporaryDirectory() as root,

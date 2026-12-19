@@ -39,16 +39,16 @@ class FeedbackTests(TestCase):
 
     def test_empty_and_insufficient_feedback_preserve_prefilter(self):
         papers = [paper(1, "Constraint programming for scheduling"), paper(2)]
-        config = json.loads(CONFIG.with_name("aad.json").read_text())
+        config = json.loads(CONFIG.read_text())
         baseline = rank(papers, config)
-        self.assertEqual(rank(papers, config, preference_database=self.database), baseline)
+        self.assertEqual(rank(papers, config), baseline)
         self.assertFalse(self.database.exists())
         index_papers(self.database, papers, encoder=lambda _: [vector(1, 0), vector(0, 1)])
         set_feedback(self.database, "local", papers[0]["paper_id"], 1)
         result = train_preferences(self.database)
         self.assertEqual((result["status"], result["positive"]), ("insufficient_feedback", 1))
         self.assertEqual(recommend(self.database)["status"], "fallback")
-        self.assertEqual(rank(papers, config, preference_database=self.database), baseline)
+        self.assertEqual(rank(papers, config), baseline)
 
 
 @skipUnless(find_spec("sklearn"), "Preference training requires scikit-learn")
@@ -93,16 +93,8 @@ class TrainingTests(TestCase):
         train_preferences(self.database, holdout_ids=self.ids[-2:])
         good, revised = self.papers[-2], {**self.papers[-1], "abstract": "A new abstract for this version."}
         self.assertEqual(score_papers(self.database, [good, revised]).keys(), {good["paper_id"]})
-        config = json.loads(CONFIG.with_name("aad.json").read_text())
-        first_institution = config["institutions"][0]["name"]
-        direct = {**good, "verified_institutions": [{"name": first_institution}]}
-        metadata = {"papers": {good["paper_id"]: {"authors": [{"name": "A. Example", "prior_works": 50}]}}}
-        plain, = rank([direct], config, metadata)["papers"]
-        ranked, = rank([direct], config, metadata, preference_database=self.database)["papers"]
-        self.assertIn("preference_probability", ranked)
-        self.assertEqual(ranked["history_bonus"], plain["history_bonus"])
-        self.assertEqual(ranked["institution_bonus"], plain["institution_bonus"])
-        self.assertNotEqual(ranked["score"], plain["score"])
+        config = json.loads(CONFIG.read_text())
+        self.assertNotIn("preference_probability", rank([good], config)["papers"][0])
 
     def test_feedback_changed_during_fit_cannot_publish_a_model(self):
         from sklearn.linear_model import LogisticRegression

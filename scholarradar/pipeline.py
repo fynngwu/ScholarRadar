@@ -11,22 +11,18 @@ from tempfile import NamedTemporaryFile
 from xml.etree.ElementTree import ParseError
 
 from scholarradar.batch import (
-    AESTHETICS, DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, STOP_ERRORS,
+    DEFAULT_BATCH_SIZE, DEFAULT_TIMEOUT, MODEL, REASONING_EFFORT, STOP_ERRORS,
     Paper, completed_paper_ids, run_batch,
 )
 from scholarradar.daily import PendingRelease, add_atom, collect, fetch_atom, require_submission_dates
-from scholarradar.embeddings import index_for_preferences
 from scholarradar.historical import identity, select_historical, title_key
 from scholarradar.knowledge import knowledge_status, read_deep, synthesize_day
 from scholarradar.locks import try_lock
-from scholarradar.metadata import ID, enrich_affiliations, fetch_openalex, independent_affiliation
-from scholarradar.prefilter import CONFIG, PROFILE_USERS, rank
-from scholarradar.preferences import load_model, score_papers
+from scholarradar.metadata import ID, fetch_openalex
+from scholarradar.prefilter import CONFIG, rank
 
 
 ARCHIVE_ROOT = Path("data/archive")
-PDF_BUDGET = 60
-AUTHOR_API_BUDGET = 40
 
 
 def latest_checkpoint(root, name):
@@ -75,7 +71,7 @@ def collect_day(root, day, config_path, rss_dir, daily_file, *, after=None):
     if day and (checkpoint := root / day / "source.json").exists():
         return checkpoint.parent, _read(checkpoint)
 
-    config = _read(config_path)
+    config = config_path if isinstance(config_path, dict) else _read(config_path)
     if not isinstance(config, dict) or not {"frontier_budget", "historical_budget"} <= config.keys():
         raise ValueError("Daily config requires frontier_budget and historical_budget")
     if daily_file:
@@ -89,7 +85,7 @@ def collect_day(root, day, config_path, rss_dir, daily_file, *, after=None):
         rank(source["papers"], config)
     else:
         rank([], config)
-        categories = config.get("daily_categories", config["preferred_categories"])
+        categories = config["preferred_categories"]
         source = collect(categories, expected_date=day, rss_dir=rss_dir)
     if after and source["publication_date"] <= after:
         raise PendingRelease(f"arXiv 尚未更新，最近已推荐 {after}")
@@ -98,47 +94,9 @@ def collect_day(root, day, config_path, rss_dir, daily_file, *, after=None):
     return directory, _checkpoint(directory / "source.json", lambda: {"listing": source, "config": config})
 
 
-def _rank_with_affiliations(root, papers, config, openalex, release, preferences, *,
-                            original=(), pdf_budget=PDF_BUDGET, api_budget=AUTHOR_API_BUDGET,
-                            live_openalex=False):
-    def rerank():
-        return rank(papers, config, openalex, seed=release, preference_scores=preferences)
-
-    ranked = rerank()
-    by_id = {paper["paper_id"]: paper for paper in sorted(papers, key=lambda paper: int(paper["version"]))}
-    selected = {row["paper_id"] for row in ranked["papers"] if row["selection"]}
-    queue = list(dict.fromkeys([*original, *(row["paper_id"] for row in ranked["papers"] if row["selection"])]))
-    slots = ranked["daily_budget"]
-    floor = config["minimum_relevance"]
-    reserve = [row["paper_id"] for row in ranked["papers"] if row["paper_id"] not in selected
-               and not row["institutions"] and row.get("selection_relevance",
-                                                       row.get("preference_relevance", row["relevance"])) >= floor]
-    queue = list(dict.fromkeys([*queue, *reserve[:slots]]))
-    stats = dict.fromkeys(("pdf_cache_hits", "pdf_requests", "api_requests", "author_cache_hits"), 0)
-    if live_openalex and any(error.get("http_status") in (401, 403, 429) for error in openalex.get("errors", [])):
-        status = next(error["http_status"] for error in openalex["errors"]
-                      if error.get("http_status") in (401, 403, 429))
-        stats["api_list_blocked" if status == 429 else "api_blocked"] = status
-    seen, extended = set(), set()
-    for extra_pass in range(3):
-        if not queue:
-            break
-        enrich_affiliations(root, [by_id[pid] for pid in queue], openalex, stats,
-                            pdf_budget=pdf_budget + (min(15, slots) * extra_pass if pdf_budget else 0),
-                            api_budget=api_budget + (min(10, slots) * extra_pass if api_budget else 0))
-        seen.update(queue)
-        ranked = rerank()
-        winners = {row["paper_id"] for row in ranked["papers"] if row["selection"]}
-        queue = [row["paper_id"] for row in ranked["papers"]
-                 if row["paper_id"] in winners - selected - extended and not row["institutions"]]
-        selected, extended = winners, extended | set(queue)
-    stats["papers_considered"] = len(seen)
-    return ranked, stats
-
-
-def _enrich_and_rank(source, config, openalex_path, database, prepare_preferences=None):
+def _enrich_and_rank(source, config, openalex_path, directory):
     papers = [paper.copy() for paper in source["papers"]]
-    cache = database.parent / source["publication_date"] / "atom.json"
+    cache = directory / "atom.json"
     resolved = _read(cache) if cache.is_file() else {}
     for paper in papers:
         if paper["paper_id"] in resolved:
@@ -153,29 +111,8 @@ def _enrich_and_rank(source, config, openalex_path, database, prepare_preference
     openalex = _read(openalex_path) if openalex_path else fetch_openalex(papers)
     if not isinstance(openalex, dict) or not isinstance(openalex.get("papers"), dict):
         raise ValueError("Expected an OpenAlex snapshot with a papers object")
-    user = PROFILE_USERS[config.get("profile", "aad")]
-    if prepare_preferences is not None:
-        prepare_preferences(papers)
-    elif load_model(database, user) is not None:
-        index_for_preferences(database, papers)
-    ranked, stats = _rank_with_affiliations(
-        database.parent, papers, config, openalex, source["publication_date"], score_papers(database, papers, user),
-        pdf_budget=0 if openalex_path else PDF_BUDGET, api_budget=0 if openalex_path else AUTHOR_API_BUDGET,
-        live_openalex=not openalex_path,
-    )
-    return {"profile": config.get("profile", "aad"), "papers": papers, "openalex": openalex,
-            "selection": ranked, "affiliation_enrichment": stats}
-
-
-def rerank_readings(rows):
-    """Apply an evidence-backed design adjustment only within the selected set."""
-    for row in rows:
-        result = (row.get("reading") or {}).get("result") or {}
-        if result.get("design") and result.get("mechanism") and result.get("evidence"):
-            row["design_bonus"] = AESTHETICS["adjustments"][result["design"]]
-    # Transfer candidates have a different score scale. Keep exploration seats separate.
-    rows.sort(key=lambda row: (not row.get("selection"), row.get("selection") in ("transfer", "exploration"),
-                               -row.get("score", 0) - row.get("design_bonus", 0)))
+    return {"profile": config["profile"], "papers": papers, "openalex": openalex,
+            "selection": rank(papers, config, openalex)}
 
 
 def _snapshot(source, metadata, historical, analysis, skipped=()):
@@ -193,18 +130,16 @@ def _snapshot(source, metadata, historical, analysis, skipped=()):
                        "reading_status": (reading["status"] if reading else
                                           "skipped" if (paper_id, str(version)) in skipped else "not_selected"),
                        "reading": reading})
-    rerank_readings(papers)
     picks = [row["paper_id"] for row in papers
              if (result := (row["reading"] or {}).get("result"))
              and result["mechanism"] and result["evidence"]
-             and (row["selection"] == "relevance" or row.get("matched_mechanisms"))][:5]
+             and row["selection"]][:5]
 
     historical_papers = []
     for row in historical["papers"]:
         reading = results.get(row["paper_id"])
         historical_papers.append({**row, "reading_status": reading["status"] if reading else "skipped",
                                   "reading": reading})
-    rerank_readings(historical_papers)
     return {
         "schema_version": 2,
         "profile": metadata.get("profile", "aad"),
@@ -212,7 +147,6 @@ def _snapshot(source, metadata, historical, analysis, skipped=()):
         "analysis_configuration": {"model": MODEL, "reasoning_effort": REASONING_EFFORT, "harness": "codex"},
         "statistics": {
             "reading_budget": ranked["reading_budget"], "historical_selected": len(historical_papers),
-            "historical_shortfall": _historical_shortfall(historical, ranked["reading_budget"]["historical"]),
             "frontier_completed": sum(paper["reading_status"] == "completed" for paper in papers),
             "historical_completed": sum(row["reading_status"] == "completed" for row in historical_papers),
             "historical_counts": historical["counts"],
@@ -222,8 +156,6 @@ def _snapshot(source, metadata, historical, analysis, skipped=()):
             "featured_count": len(picks),
         },
         "metadata": {"submission_dates": sum(bool(paper.get("submitted_at")) for paper in papers),
-                     **({"affiliation_enrichment": metadata["affiliation_enrichment"]}
-                        if "affiliation_enrichment" in metadata else {}),
                      "openalex": {key: value for key, value in metadata["openalex"].items() if key != "papers"}},
         "featured_paper_ids": picks,
         "papers": papers,
@@ -252,13 +184,11 @@ def render_report(day):
     for paper_id in day["featured_paper_ids"]:
         paper = papers[paper_id]
         reading = paper["reading"]["result"]
-        related = paper["selection"] == "relevance"
-        reason = "研究方向" if related else "跨领域探索"
-        signals = paper["matched_topics"] if related else paper["matched_mechanisms"]
+        reason = "推荐依据"
+        signals = paper["matched_topics"]
         authors = "、".join(author["name"] for author in paper["authors"] if author.get("name"))
-        institutions = "、".join(institution["name"] + (
-            "（推断）" if institution.get("confidence") in ("contemporaneous", "recent") else "")
-                               for institution in paper["institutions"])
+        institutions = "、".join(i["name"] for i in paper["institutions"]
+                                if i.get("confidence", "verified") == "verified")
         lines.extend([f"### [{_inline(paper['title'])}]({paper['url']})", ""])
         if authors:
             lines.extend([f"**作者** {_inline(authors)}", ""])
@@ -267,17 +197,17 @@ def render_report(day):
         lines.extend([f"**{reason}** {_inline('、'.join(signals))}", "",
                       f"**贡献** {_inline(reading['summary'])}", "",
                       f"**机制** {_inline(reading['mechanism'])}", ""])
-        if reading.get("rationale"):
-            lines.extend([f"**思想评价** {_inline(reading['rationale'])}", "",
-                          f"**作者声称（待核实）** {_inline(reading['claim'])}", ""])
+        if reading.get("motivation"):
+            lines.extend([f"**动机** {_inline(reading['motivation'])}", ""])
         if reading["limitations"]:
             lines.extend([f"**局限** {_inline(reading['limitations'][0])}", ""])
         lines.extend([f"> {_inline(reading['evidence'][0])}", ""])
     if history := day.get("historical_papers"):
-        lanes = {"classic": "经典原始文献", "impact": "领域影响力", "citation": "引用追溯", "transfer": "跨领域迁移"}
         lines.extend([f"## 历史论文（粗读完成 {stats['historical_completed']}/{len(history)} 篇）", ""])
         for paper in history:
-            label = lanes[paper["selection"]]
+            event = paper.get("publication")
+            label = (f"{event['venue']} · {event['track']} · {event['status']}" if event
+                     else paper.get("reason", "历史推荐"))
             lines.append(f"- [{_inline(paper['title'])}]({paper['url']}) · {paper['year'] or '年代未知'} · {label}")
         lines.append("")
     if knowledge := day.get("knowledge"):
@@ -339,59 +269,42 @@ def publish_day(root, release, *, skipped=()):
     return day
 
 
-def _historical_shortfall(historical, budget):
-    return max(0, min(budget, sum(historical.get("quotas", {}).values())) - len(historical["papers"]))
+def _discover(root, config, *, budget, cutoff, frontier=(), refresh=True):
+    from scholarradar.reading import reading_list
 
-
-def _discover(root, config, *, budget, cutoff, frontier=(), refresh=True, existing=(), fill_quota=False):
-    completed = completed_paper_ids(root / "analysis.sqlite3")
-    profile = config.get("profile", "aad")
-    featured = []
-    for path in sorted(root.glob("????-??-??/day.json"), reverse=True):
-        day = _read(path)
-        if (day.get("profile", "aad") == profile and len(featured) < 8
-                and (not cutoff or day["publication_date"] < cutoff)):
-            featured.extend(paper_id for paper_id in day["featured_paper_ids"] if ID.fullmatch(paper_id))
-        for paper in (*day["papers"], *day.get("historical_papers", [])):
-            if paper["reading_status"] == "completed":
-                completed.update(paper.get("aliases", []))
-                completed.update((paper["paper_id"], title_key(paper["title"])))
-    excluded = {value for paper in frontier for value in (paper["paper_id"], title_key(paper["title"]))}
-    history = "historical.sqlite3" if profile == "aad" else f"historical-{profile}.sqlite3"
-    return select_historical(root / history, config, budget=budget, cutoff=cutoff,
-                             excluded=excluded, completed=completed, featured=list(dict.fromkeys(featured))[:8],
-                             refresh=refresh, existing=existing, fill_quota=fill_quota)
+    excluded = completed_paper_ids(root / "analysis.sqlite3")
+    for item in reading_list(root):
+        if item.get("skipped") or item.get("deep_run") or item.get("reading"):
+            excluded.update((item["paper_id"], title_key(item["title"])))
+    for path in root.glob("????-??-??/historical-selection.json"):
+        if not cutoff or path.parent.name < cutoff:
+            replay = path.parent / config["profile"] / "digest.json"
+            past = _read(path)["papers"]
+            if replay.exists():
+                past.extend(_read(replay)["historical"])
+            for paper in past:
+                excluded.update(paper.get("aliases", [paper["paper_id"]]))
+    for paper in frontier:
+        excluded.update((paper["paper_id"], title_key(paper["title"])))
+    refs = [ref for p in frontier if p.get("selection") for ref in p.get("references", [])]
+    return select_historical(root / "conferences.sqlite3", config, budget=budget, cutoff=cutoff,
+                             excluded=excluded, references=refs, refresh=refresh)
 
 
 def preview_digest(root, directory, source):
-    config, papers = source["config"], source["listing"]["papers"]
-    ranked = rank(papers, config, seed=directory.name, preference_database=root / "analysis.sqlite3")
-    history = _discover(root, config, budget=config["historical_budget"], cutoff=directory.name,
-                        frontier=papers, refresh=False, fill_quota=True)
-    _save(directory / "digest.json", {"papers": ranked["papers"], "historical": history["papers"]})
+    ranked = rank(source["listing"]["papers"], source["config"])
+    _save(directory / "digest.json", {"papers": ranked["papers"], "historical": []})
 
 
-def recommend_day(root, directory, source, *, openalex_path=None, history_cache_only=False,
-                  prepare_preferences=None, backfill_history=False, allow_history_shortfall=False):
+def recommend_day(root, directory, source, *, openalex_path=None, history_cache_only=False):
     config, listing = source["config"], source["listing"]
     metadata = _checkpoint(directory / "metadata.json", lambda: _enrich_and_rank(
-        listing, config, openalex_path, root / "analysis.sqlite3", prepare_preferences,
-    ))
-    budget = metadata["selection"]["reading_budget"]["historical"]
+        listing, config, openalex_path, directory))
+    selection = metadata["selection"]
     path = directory / "historical-selection.json"
-    previous = _read(path) if path.exists() else None
-    if previous is not None and not (backfill_history and _historical_shortfall(previous, budget)):
-        return metadata, previous
-
-    history = _discover(root, config, budget=budget, cutoff=directory.name, frontier=metadata["papers"],
-                        refresh=not history_cache_only, existing=previous["papers"] if previous else (),
-                        fill_quota=backfill_history)
-    if history["errors"] and _historical_shortfall(history, budget) and not allow_history_shortfall:
-        raise OSError(f"OpenAlex refresh incomplete ({history['errors'][0]}); retry or use --history-cache-only")
-    if previous is not None:
-        history["errors"] = [*previous["errors"], *(error for error in history["errors"] if error not in previous["errors"])]
-        history["analysis_started"] = previous.get("analysis_started", False)
-    _save(path, history)
+    history = _checkpoint(path, lambda: _discover(
+        root, config, budget=selection["reading_budget"]["historical"], cutoff=directory.name,
+        frontier=selection["papers"], refresh=not history_cache_only))
     return metadata, history
 
 
@@ -419,21 +332,12 @@ def _rough_snapshot(root, source, metadata, historical, skipped, previous=None, 
     return _snapshot(source["listing"], metadata, historical, analysis, skipped)
 
 
-def rough_day(root, directory, source, metadata, historical, *, backfill_history=False, skipped=(), **options):
+def rough_day(root, directory, source, metadata, historical, *, skipped=(), **options):
     previous = rough_checkpoint(directory)
     if (previous and not previous["statistics"]["pending_paper_ids"] and not previous.get("manual_only")
             and all(row["reading_status"] != "skipped" or (row["paper_id"], str(row["version"])) in skipped
                     for row in (*previous["papers"], *previous.get("historical_papers", [])))):
-        if not backfill_history or len(historical["papers"]) <= len(previous.get("historical_papers", [])):
-            return previous
-    if not historical.get("analysis_started"):
-        completed = completed_paper_ids(root / "analysis.sqlite3")
-        if any(completed.intersection(row["aliases"]) for row in historical["papers"]):
-            historical = _discover(root, source["config"], budget=metadata["selection"]["reading_budget"]["historical"],
-                                   cutoff=directory.name, frontier=metadata["papers"], refresh=False,
-                                   fill_quota=backfill_history)
-        historical["analysis_started"] = True
-        _save(directory / "historical-selection.json", historical)
+        return previous
     snapshot = _rough_snapshot(root, source, metadata, historical, skipped, previous, **options)
     _save(directory / "rough.json", snapshot)
     return snapshot
@@ -441,8 +345,8 @@ def rough_day(root, directory, source, metadata, historical, *, backfill_history
 
 def run_day(root=ARCHIVE_ROOT, *, publication_date=None, after=None, config_path=CONFIG, rss_dir=None,
             daily_file=None, openalex_path=None, batch_size=DEFAULT_BATCH_SIZE, timeout=DEFAULT_TIMEOUT,
-            plan_only=False, history_cache_only=False, prepare_preferences=None, retry_limit=None,
-            on_progress=None, backfill_history=False, allow_history_shortfall=False, skipped=None, deep_limit=0):
+            plan_only=False, history_cache_only=False, retry_limit=None,
+            on_progress=None, skipped=None, deep_limit=0):
     """Run the release stages in order, reusing their checkpoints."""
     from scholarradar.reading import skipped_papers
 
@@ -453,13 +357,12 @@ def run_day(root=ARCHIVE_ROOT, *, publication_date=None, after=None, config_path
         release = directory.name
         progress("historical", release)
         metadata, historical = recommend_day(root, directory, source, openalex_path=openalex_path,
-                                            history_cache_only=history_cache_only, prepare_preferences=prepare_preferences,
-                                            backfill_history=backfill_history, allow_history_shortfall=allow_history_shortfall)
+                                            history_cache_only=history_cache_only)
         if plan_only:
             return recommendation_summary(release, metadata, historical)
         skipped = skipped_papers(root) if skipped is None else skipped
         progress("rough_reading", release)
-        day = rough_day(root, directory, source, metadata, historical, backfill_history=backfill_history,
+        day = rough_day(root, directory, source, metadata, historical,
                         skipped=skipped, batch_size=batch_size, timeout=timeout, retry_limit=retry_limit)
         if deep_limit and not day["statistics"]["pending_paper_ids"]:
             progress("deep", release)
@@ -474,81 +377,6 @@ def run_day(root=ARCHIVE_ROOT, *, publication_date=None, after=None, config_path
 def read_day(root, publication_date):
     day = date.fromisoformat(publication_date).isoformat()
     return _read(Path(root) / day / "day.json")
-
-
-def _affiliation_coverage(rows):
-    counts = dict.fromkeys(("verified", "inferred", "unknown"), 0)
-    for row in rows:
-        institutions = [item for item in row.get("institutions", []) if not independent_affiliation(item["name"])]
-        explicit = any(any(not independent_affiliation(label) for label in author.get("affiliations", [])) or
-                       any(not independent_affiliation(item["name"]) for item in author.get("institutions", []))
-                       for author in row.get("authors", []) if isinstance(author, dict))
-        verified = explicit or bool(row.get("verified_institutions")) or any(
-            item.get("confidence", "verified") == "verified" for item in institutions)
-        counts["verified" if verified else "inferred" if institutions else "unknown"] += 1
-    return counts
-
-
-def backfill_affiliations(root, release, verified_paths=(), *, pdf_budget=PDF_BUDGET, api_budget=AUTHOR_API_BUDGET):
-    """Update only affiliation evidence in a published day's checkpoints."""
-    directory = root / date.fromisoformat(release).isoformat()
-    with _locked_archive(root):
-        checkpoint = directory / "metadata.json"
-        metadata = _read(checkpoint)
-        day = _read(directory / "day.json")
-        config = _read(directory / "source.json")["config"]
-        before = metadata["selection"]["papers"]
-        original = [row["paper_id"] for row in before if row["selection"]]
-        baseline = _affiliation_coverage([row for row in day["papers"] if row["selection"]])
-        all_baseline = _affiliation_coverage(day["papers"])
-        papers = metadata["papers"]
-        reviewed = {}
-        for path in verified_paths:
-            reviewed.update(_read(path))
-        for paper in papers:
-            if (check := reviewed.get(paper["paper_id"])) and str(check["version"]) == str(paper["version"]):
-                evidence = [{"name": name, "source": check["source"]} for name in check["institutions"]]
-                if evidence:
-                    paper["verified_institutions"] = [*paper.get("verified_institutions", []), *(
-                        item for item in evidence if item not in paper.get("verified_institutions", []))]
-                    paper.pop("inferred_institutions", None)
-        frozen = {row["paper_id"]: row["preference_probability"] for row in before if "preference_probability" in row}
-        openalex = {**metadata["openalex"], "papers": dict(metadata["openalex"]["papers"])}
-        replay, stats = _rank_with_affiliations(root, papers, config, openalex, release, frozen,
-                                                original=original, pdf_budget=pdf_budget, api_budget=api_budget)
-        after = {row["paper_id"]: row for row in replay["papers"]}
-        for row in before:
-            row["institutions"] = after[row["paper_id"]]["institutions"]
-        versions = {(paper["paper_id"], str(paper["version"])): paper for paper in papers}
-        for path in (directory / "rough.json", directory / "day.json"):
-            if not path.exists():
-                continue
-            snapshot = day if path.name == "day.json" else _read(path)
-            for row in snapshot["papers"]:
-                if ((paper := versions.get((row["paper_id"], str(row["version"]))))
-                        and str(after[row["paper_id"]]["version"]) == str(row["version"])):
-                    row["institutions"] = after[row["paper_id"]]["institutions"]
-                    for field in ("verified_institutions", "inferred_institutions"):
-                        if paper.get(field):
-                            row[field] = paper[field]
-                        else:
-                            row.pop(field, None)
-            _save(path, snapshot)
-        _save(checkpoint, metadata)
-        new = {row["paper_id"] for row in replay["papers"] if row["selection"]}
-        old = set(original)
-        return {
-            "publication_date": release, "before": baseline, "after": _affiliation_coverage(
-                [row for row in day["papers"] if row["selection"]]),
-            "all_before": all_baseline, "all_after": _affiliation_coverage(day["papers"]),
-            "reranked": _affiliation_coverage([after[pid] for pid in new]),
-            "ranking": {"institution_bonuses_changed": sum(row["institution_bonus"] != after[row["paper_id"]]["institution_bonus"]
-                                                           for row in before),
-                        "rank_positions_changed": sum(row["paper_id"] != moved["paper_id"]
-                                                      for row, moved in zip(before, replay["papers"])),
-                        "added": sorted(new - old), "removed": sorted(old - new)},
-            "resources": stats,
-        }
 
 
 def read_history(root, paper_id=None):
@@ -594,11 +422,6 @@ def main():
     discover.add_argument("--config", type=Path, default=CONFIG)
     discover.add_argument("--date", type=date.fromisoformat, help="Require publication before this date")
     discover.add_argument("--cache-only", action="store_true", help="Use the stored pool without OpenAlex requests")
-    affiliations = commands.add_parser("backfill-affiliations", help="Update published affiliation evidence without reading")
-    affiliations.add_argument("date")
-    affiliations.add_argument("--verified", action="append", type=Path, default=[])
-    affiliations.add_argument("--pdf-budget", type=int, default=PDF_BUDGET)
-    affiliations.add_argument("--api-budget", type=int, default=AUTHOR_API_BUDGET)
     args = parser.parse_args()
     try:
         if args.command == "show":
@@ -609,11 +432,6 @@ def main():
             result = day
         elif args.command == "history":
             result = read_history(args.root, args.paper_id)
-        elif args.command == "backfill-affiliations":
-            if min(args.pdf_budget, args.api_budget) < 0:
-                parser.error("Affiliation budgets must be nonnegative")
-            result = backfill_affiliations(args.root, args.date, args.verified,
-                                           pdf_budget=args.pdf_budget, api_budget=args.api_budget)
         elif args.command == "discover-history":
             config = _read(args.config)
             budget = rank([], config)["reading_budget"]["historical"]

@@ -12,15 +12,12 @@ from urllib.error import HTTPError, URLError
 from scholarradar.batch import USAGE_FIELDS, last_attempt_id, read_attempts
 from scholarradar.catalog import sync_catalog
 from scholarradar.daily import PendingRelease
-from scholarradar.embeddings import index_for_preferences
 from scholarradar.locks import try_lock
 from scholarradar.pipeline import (
     ARCHIVE_ROOT, _locked_archive, _read, _save, collect_day, latest_checkpoint, preview_digest, publish_day,
     recommendation_summary, recommend_day, rough_checkpoint, rough_day, run_day,
 )
-from scholarradar.preferences import load_model, train_preferences
 from scholarradar.settings import active_config
-from scholarradar.prefilter import PROFILE_USER
 
 
 LOGGER = logging.getLogger(__name__)
@@ -121,20 +118,18 @@ def _run_stage(root, request, progress, options, deep_limit):
     if stage == "recommend":
         source = _read(directory / "source.json")
         if not (directory / "metadata.json").exists():
-            papers = source["listing"]["papers"]
-            options["prepare_preferences"](papers)
             progress("recommend", release)
             preview_digest(root, directory, source)
         metadata, history = recommend_day(root, directory, source, **{key: options[key] for key in
-            ("openalex_path", "history_cache_only", "backfill_history", "allow_history_shortfall")})
+            ("openalex_path", "history_cache_only")})
         summary = recommendation_summary(release, metadata, history)
-        summary.pop("historical")
+        summary["source_errors"] = summary.pop("historical")["errors"]
         return stage, release, summary, False
     if stage == "rough":
         source, metadata, history = (_read(directory / f"{name}.json") for name in
                                      ("source", "metadata", "historical-selection"))
         stats = rough_day(root, directory, source, metadata, history, retry_limit=options["retry_limit"],
-                          backfill_history=options["backfill_history"], skipped=options["skipped"])["statistics"]
+                          skipped=options["skipped"])["statistics"]
         return stage, release, {"statistics": stats}, bool(stats["pending_paper_ids"] or stats.get("historical_shortfall"))
     day = rough_checkpoint(directory)
     if day is None:
@@ -165,23 +160,6 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                 state["publication_date"] = date
             _save(status_path, state)
 
-        def index(papers):
-            unique = {(paper["paper_id"], str(paper["version"])): paper for paper in papers
-                      if paper.get("abstract", "").strip()}
-            if unique:
-                try:
-                    return index_for_preferences(database, list(unique.values()))
-                except Exception as error:
-                    LOGGER.exception("Embedding index failed")
-                    warnings.append(f"论文向量索引未完成 ({type(error).__name__})")
-            return None
-
-        def prepare(papers):
-            if request["stage"] == "recommend" or load_model(database, PROFILE_USER) is not None:
-                progress("embedding_candidates")
-                if index(papers) and load_model(database, PROFILE_USER) is None:
-                    train_preferences(database, PROFILE_USER)
-
         try:
             from scholarradar.reading import skipped_papers
 
@@ -190,8 +168,8 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                 deep_limit = int(os.environ.get("SCHOLARRADAR_DEEP_LIMIT", "2"))
             options = dict(publication_date=state["publication_date"], config_path=active_config(root),
                            daily_file=daily_file, rss_dir=rss_dir, openalex_path=openalex_path,
-                           history_cache_only=history_cache_only, prepare_preferences=prepare,
-                           retry_limit=1, on_progress=progress, backfill_history=True, allow_history_shortfall=True,
+                           history_cache_only=history_cache_only,
+                           retry_limit=1, on_progress=progress,
                            skipped=skipped_papers(root))
             request = state.get("request", {"stage": "auto"})
             if request.get("scheduled_for") and not state["publication_date"]:
@@ -207,20 +185,14 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                 release = day["publication_date"]
                 progress("indexing", release)
                 catalog = sync_catalog(root)
-                selected = [paper for paper in (*day["papers"], *day.get("historical_papers", []))
-                            if paper.get("reading_status") == "completed"]
-                embeddings = index(selected)
-                model = load_model(database, PROFILE_USER)
-                # Feedback changes invalidate the stored model. A trained model can be reused.
-                training = {**model.training, "status": "reused"} if model is not None else train_preferences(database, PROFILE_USER)
                 stats = day["statistics"]
                 knowledge = day.get("knowledge")
                 pending = bool(stats["pending_paper_ids"] or stats.get("historical_shortfall")
                                or (knowledge and knowledge["status"] == "partial") or warnings)
                 if stats.get("historical_source_errors"):
-                    warnings.append("OpenAlex 部分来源不可用，已保留可用的历史选题和源错误记录")
+                    warnings.append("会议部分来源不可用，已保留可用的历史选题和源错误记录")
                 stage, summary = "published", {"statistics": stats, "knowledge": knowledge,
-                                             "embeddings": embeddings, "preferences": training, "catalog": catalog.name}
+                                             "catalog": catalog.name}
             else:
                 with _locked_archive(root):
                     stage, release, summary, pending = _run_stage(root, request, progress, options, deep_limit)

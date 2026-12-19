@@ -99,64 +99,49 @@ export function PaperCard({ paper, votes, prominent = false, controls, actions }
   const authorLine = authors.length > 4 ? `${authors.slice(0, 4).join('、')} 等 ${authors.length} 位作者` : authors.join('、')
   const source = paper.source ?? (paper.version === 'openalex' ? 'historical' : 'frontier')
   const date = (source === 'historical' ? paper.published_at : paper.submitted_at)?.slice(0, 10)
-  const hasResolvedInstitutions = paper.institutions?.some(({ confidence }) => !!confidence)
-  const affiliations: NonNullable<Paper['institutions']> = hasResolvedInstitutions ? [] : (paper.authors ?? []).flatMap((author) => {
+  const affiliations = (paper.authors ?? []).flatMap((author) => {
     if (typeof author === 'string') return []
-    return author.institutions?.length ? author.institutions : (author.affiliations ?? []).map((name) => ({ name, ror: null }))
+    return author.institutions?.length ? author.institutions.map(i => i.name) : author.affiliations ?? []
   })
-  const institutions = new Map<string, { label: string; inferred: boolean }>()
-  const rors = new Set<string>()
-  const entries = [...(paper.institutions ?? []), ...(paper.verified_institutions ?? []), ...affiliations]
-  for (const { name, ror, confidence } of [...entries.filter((item) => !item.confidence || item.confidence === 'verified'),
-    ...entries.filter((item) => item.confidence && item.confidence !== 'verified')]) {
-    const label = name.trim().replace(/\s+/g, ' ')
-    const key = label.toLowerCase().replace(/^the\s+/, '')
-    const rorKey = ror?.replace(/\/+$/, '').toLowerCase()
-    if (!label || /^(unaffiliated|independent (researcher|scholar|scientist))\b/i.test(label)
-      || (rorKey && rors.has(rorKey))) continue
-    if (!institutions.has(key)) institutions.set(key, { label, inferred: !!confidence && confidence !== 'verified' })
-    if (rorKey) rors.add(rorKey)
-  }
-  const verified = [...institutions.values()].filter(({ inferred }) => !inferred).map(({ label }) => label)
-  const inferred = [...institutions.values()].filter(({ inferred }) => inferred).map(({ label }) => label)
+  const direct = (paper.institutions ?? []).filter(i => !i.confidence || i.confidence === 'verified')
+  const institutions = new Set([...direct.map(i => i.name), ...affiliations].filter(Boolean))
   const reference = paper.url || (/^(\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})$/.test(paper.paper_id) ? `https://arxiv.org/abs/${paper.paper_id}v${paper.version}` : '')
   return <Card role="article" className={`surface paper-card ${prominent ? 'paper-card-prominent' : ''}`}>
     <div className="paper-meta">
       {controls}
       {controls && paper.score != null && <strong className="digest-score">{Math.max(0, Math.min(100, paper.score * 100)).toFixed(2)} 分</strong>}
       {controls && paper.is_read && <Tag tone="green">已读</Tag>}
-      <Tag tone={source === 'historical' ? 'purple' : 'accent'}>{source === 'historical' ? '历史' : '前沿'}</Tag>
+      <Tag tone={source === 'historical' ? 'purple' : 'accent'}>{source === 'historical' ? paper.publication ? '顶会' : '历史' : '前沿'}</Tag>
       {paper.primary_category && <Tag>{paper.primary_category}</Tag>}
       {paper.selection?.startsWith('exploration') && <Tag tone="green">探索</Tag>}
       <span className="paper-date">{date
-        ? <>{source === 'historical' ? '发表' : '首次提交'} <time dateTime={date}>{formatDate(date)}</time></>
+        ? <>{source === 'historical' ? '会议或出版' : '首次提交'} <time dateTime={date}>{formatDate(date)}</time></>
         : '日期未知'}</span>
       {controls && paper.publication_date && <span className="paper-date">收录 {paper.publication_date}</span>}
       <span className="paper-id" title={paper.paper_id}>{paper.paper_id}{source === 'frontier' ? `v${paper.version}` : ''}</span>
     </div>
     <h3>{reference ? <External href={reference}>{paper.title}</External> : paper.title}</h3>
     <div className="paper-institutions">
-      {verified.length > 0 && <span>{verified.join('、')}（已核实）</span>}
-      {inferred.length > 0 && <span>{verified.length > 0 && ' · '}{inferred.join('、')}（推断）</span>}
-      {!institutions.size && '机构未知'}
+      {institutions.size ? [...institutions].join('、') : '机构未知'}
     </div>
     <div className="paper-authors">{authorLine || '作者未知'}</div>
     {!controls && <p className="paper-summary">{reading?.summary || paper.abstract}</p>}
-    {controls && paper.score != null && <details className="paper-details">
-      <summary>评分依据</summary>
-      {source === 'frontier' ? <p>相关性与偏好 {((paper.score - (paper.history_bonus ?? 0) - (paper.institution_bonus ?? 0) - (paper.topic_bonus ?? 0) - (paper.author_bonus ?? 0)) * 100).toFixed(2)}
-        {' · '}机构 {((paper.institution_bonus ?? 0) * 100).toFixed(2)} · 作者履历 {((paper.history_bonus ?? 0) * 100).toFixed(2)}
-        {' · '}主题与作者调整 {(((paper.topic_bonus ?? 0) + (paper.author_bonus ?? 0)) * 100).toFixed(2)}
-        {' · '}{paper.preference_probability == null ? '使用研究方向规则' : '偏好概率 ' + (paper.preference_probability * 100).toFixed(1) + '%'}
-      </p> : <p>{paper.classic_reason || paper.selection} · 引用 {paper.cited_by_count ?? '未知'} · 引用百分位 {paper.normalized_percentile == null ? '未知' : (100 * paper.normalized_percentile).toFixed(1)} · {paper.originality_signal ? '命中原创性信号' : '未命中原创性信号'}</p>}
-      <p>主题 {paper.matched_topics?.join('、') || '未命中'} · 机制 {paper.matched_mechanisms?.join('、') || '未命中'}</p>
+    {paper.match && <p><strong>{{direct: '直接相关', problem: '问题相关', transfer: '方法迁移'}[paper.match]}</strong> · {paper.reason}</p>}
+    {paper.publication ? <details className="paper-details">
+      <summary>{paper.publication.venue} {paper.publication.year} · {paper.publication.track} · {paper.publication.presentation} · {paper.publication.status === 'published' ? '正式发表' : '已录用'}</summary>
+      {paper.events?.map(e => <p key={e.evidence_url + e.status}><External href={e.evidence_url}>
+        {e.venue} {e.year} · {{accepted: '已录用', published: '正式发表', withdrawn: '撤稿', rejected: '拒稿'}[e.status]}</External> · 核验于 {e.checked_at}</p>)}
+    </details> : source === 'frontier' && <small>arXiv 预印本 · 发表状态待核实</small>}
+    {!!paper.predecessors?.length && <details className="paper-details">
+      <summary>已引用的相关论文 · 继承关系待核实</summary>
+      {paper.predecessors.map(p => <p key={p.url}><External href={p.url}>{p.title}</External></p>)}
     </details>}
     {(paper.matched_topics?.length || paper.matched_mechanisms?.length) ? <div className="tag-row">
       {[...new Set([...(paper.matched_topics || []), ...(paper.matched_mechanisms || [])])].slice(0, 5).map((topic) => <Tag key={topic}>{topic}</Tag>)}
     </div> : null}
     <details className="paper-details">
       <summary>{reading ? '阅读笔记与摘要' : '查看完整摘要'}</summary>
-      <dl><FieldText name="粗读摘要" value={reading?.summary} /><FieldText name="摘要" value={paper.abstract} /><FieldText name="机制" value={reading?.mechanism} /><FieldText name="思想评价" value={reading?.rationale} /><FieldText name="作者声称（待核实）" value={reading?.claim} /><FieldText name="局限" value={reading?.limitations} /></dl>
+      <dl><FieldText name="研究动机" value={reading?.motivation} /><FieldText name="核心贡献" value={reading?.summary} /><FieldText name="核心机制" value={reading?.mechanism} /><FieldText name="摘要" value={paper.abstract} /><FieldText name="作者声称（待核实）" value={reading?.claim} /><FieldText name="局限" value={reading?.limitations} /></dl>
       {reading?.evidence?.map((quote) => <blockquote key={quote}>{quote}</blockquote>)}
     </details>
     <div className="paper-actions">

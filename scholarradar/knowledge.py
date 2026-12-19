@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 from urllib.error import HTTPError, URLError
 
-from scholarradar.batch import RUBRIC, DEFAULT_TIMEOUT, STOP_ERRORS, Paper, read_attempts, run_batch
+from scholarradar.batch import DEFAULT_TIMEOUT, STOP_ERRORS, Paper, read_attempts, run_batch
 from scholarradar.fulltext import FullTextUnavailable, load_fulltext
 from scholarradar.metadata import ID
 from scholarradar import knowledge_graph as graph
@@ -68,8 +68,10 @@ DEEP_FIELDS = dict(
     complexity=_text(280, 0), limitations=_array(_text(170), 4),
     importance={"type": "integer", "minimum": 1, "maximum": 5},
 )
-QUOTE_SCHEMA = _object(page={"type": "integer", "minimum": 1}, quote=_text(210, 20))
-DEEP_SCHEMA = _object(ideas={"type": "array", "items": _object(
+QUOTE_SCHEMA = {"type": "integer", "minimum": 1}
+STEPS = ("background", "failure", "reasoning", "innovation", "comparison", "experiments", "hypothesis")
+ANALYSIS = _object(**{name: _object(text=_text(900, 0), evidence=_array(QUOTE_SCHEMA, 3)) for name in STEPS})
+DEEP_SCHEMA = _object(analysis=ANALYSIS, ideas={"type": "array", "items": _object(
     **DEEP_FIELDS, evidence=_array(QUOTE_SCHEMA, 4, 1),
 )})
 CONCEPT_FIELDS = dict(
@@ -101,17 +103,20 @@ PROBLEM_SCHEMA = _object(hypotheses=_array(_object(
     suggestion=_text(460), experiment=_text(420),
 ), 3))
 
-DEEP_TASK = RUBRIC + """Read numbered PDF passages. Find concrete mechanisms, operations and combinations that actually
-drive the paper's methods. Focus on the most reusable simplification. Omit incidental implementation details
-and redundant variants. Return zero ideas if unsupported. Describe conditions and limitations concisely.
-Keep verified effects local to the experiment and leave complexity empty if undocumented. If reporting an effect,
-provide a separate exact supporting quote with baseline and metric; otherwise omit the effect.
-For each idea copy a contiguous body phrase absent from title and abstract. Use the JSON page number,
-not the printed page. Every quote must be 20–210 characters and at most 25 words; prefer 6–12 plain words
-without formulas or line breaks. Preserve exact case, hyphenation and punctuation. No ellipses or leading
-or trailing spaces. Use short Simplified Chinese prose. Check schema bounds for each field."""
-
-DAILY_TASK = RUBRIC + """Build a periodic table of reusable research ideas using the supplied verified reading extracts.
+DEEP_TASK = """用简体中文，基于带页码的 PDF 片段，训练读者重新发明论文。analysis 七步，各约 100–250 字，重内容不凑字数。
+background：还原论文之前已有工具、最相近前人和具体约束，不透露答案。
+failure：用最小具体失效案例发现问题，自拟数字必须标注推演。
+reasoning：不提作者方案，给出决策变量、已知与未知、朴素解及失败原因。属于事后路径重建，不能声称作者真实想法。
+innovation：由失败推导关键创新，解释哪些复杂性来自问题，哪些可简化，提炼统一规律。
+comparison：点名最接近的前序工作，区分继承、真正新增和工程实现。只读本文时明确为作者陈述、创新性未独立核实。
+experiments：对照基线、指标、条件、数值、消融、公平性、失效区间、混杂解释与缺失实验，特别找摘要外现象。不能从图题猜曲线。
+hypothesis：至多两个有价值且未被本文解决的假设，给出最低成本实验、简单强基线、控制变量、指标及明确证伪条件。无依据留空。
+各步内标明事实、推演或假设。evidence 只填正文方括号中的片段编号（整数）。background 和 innovation 必须有直接依据，缺证据明确待确认，纯推演可无引句。
+ideas 仅提取 0–2 个有原文依据的可复用根基思想，包括已解决问题、负结果、被证伪假设与失效条件，勿将推演当知识。
+每条思想至少一条正文引句，非标题摘要。效果须有单独实验引句。未报告复杂度留空。
+优先选择直接包含实验结果和比较对象的片段，不能用方法说明来证明效果。不要自行抄写引句。正文不足时不编造。
+"""
+DAILY_TASK = """Preserve supported negative findings, failure conditions, falsified assumptions and solved cases in applications and limitations. Seek common underlying principles without judging complexity. Build a periodic table of reusable research ideas using the supplied verified reading extracts.
 Separate foundations/standard methods from paper-specific applications. Prefer reuse by ID across domains.
 Before proposing an ID, test independence, transfer, irreducibility against all known names, and atomicity.
 If the name includes the source paper's object, context, mechanism combination or measured outcome, put those
@@ -134,7 +139,7 @@ concepts or applications. All prose is Simplified Chinese, except canonical Engl
 Each newly added concept needs a direct application or a meaningful link to one. Prefer fewer concepts with
 stronger explanatory value. No taxonomy-only filler."""
 
-MAINTENANCE_TASK = RUBRIC + """Maintain the same periodic table of short canonical reusable ideas. Use only supplied IDs
+MAINTENANCE_TASK = """Maintain the same periodic table of short canonical reusable ideas. Use only supplied IDs
 for edits, merges and relations. Merge genuine synonyms or duplicates only, never erase different mechanisms.
 Preserve the canonical stable ID (prefer the concept with better paper coverage). Keep official names brief.
 For weekly work, tidy duplicates, names, classification and typed relations; inspirations must be empty.
@@ -178,20 +183,45 @@ def _select_papers(day, limit, excluded):
     return list(dict.fromkeys(paper["paper_id"] for paper in picks))[:limit]
 
 
-def _valid_quotes(result, paper, source):
-    pages = {page["page"]: page["text"] for page in source["pages"]}
-    abstract = " ".join(paper["abstract"].split())
-    title = " ".join(paper["title"].split())
+def deep_input(paper, source):
+    """IDs refer to exact, bounded passages of this version, never model-generated text."""
+    quotes = {}
+    passages = []
+    for page in source["pages"]:
+        words = page["text"].split()
+        for start in range(0, len(words), 22):
+            text = " ".join(words[start:start + 22])
+            number = len(quotes) + 1
+            quotes[number] = {"page": page["page"], "quote": text}
+            passages.append(f"[{number}] {text}")
+    payload = Paper(paper["paper_id"], str(paper["version"]), paper["title"], paper["abstract"],
+                    "\n".join(passages))
+    return payload, quotes
+
+
+def _valid_quotes(result, paper, quotes):
+    for name, step in result["analysis"].items():
+        if name in {"background", "innovation"} and not step["evidence"]:
+            return False
+        if not all(i in quotes for i in step["evidence"]):
+            return False
     for idea in result["ideas"]:
         if not _has_text(idea, ("title", "summary", "principle", "category")):
             return False
-        quotes = idea["evidence"]
-        if any(quote["quote"] != quote["quote"].strip() or len(quote["quote"].split()) > 25
-               or quote["quote"] not in pages.get(quote["page"], "") for quote in quotes):
+        refs = idea["evidence"]
+        if not all(i in quotes for i in refs):
             return False
-        if not any(quote["quote"] not in abstract and quote["quote"] not in title for quote in quotes):
+        if not any(quotes[i]["quote"] not in paper["abstract"] and quotes[i]["quote"] not in paper["title"]
+                   for i in refs):
             return False
     return True
+
+
+def resolve_quotes(result, quotes):
+    def resolve(row):
+        return {**row, "evidence": [quotes[i] for i in dict.fromkeys(row["evidence"])]}
+    return {"analysis": {name: resolve(row) for name, row in result["analysis"].items()},
+            "ideas": [resolve(row) for row in result["ideas"]]}
 
 
 def _has_text(row, fields):
@@ -258,7 +288,7 @@ def _deep_read(store, root, run_key, publication_date, papers, pending, reserves
                 queue.append(replacement["paper_id"])
             continue
         try:
-            source = load_fulltext(root, paper)
+            source = paper.get("_source") or load_fulltext(root, paper)
         except FullTextUnavailable as error:
             replacement = _mark_unavailable(store, run_key, paper_id, report, str(error), reserve)
             if replacement:
@@ -278,16 +308,16 @@ def _deep_read(store, root, run_key, publication_date, papers, pending, reserves
         except (OSError, URLError, ValueError) as error:
             _error(report, "fulltext_download_failed", paper_id, type(error).__name__)
             continue
+        item, source["quotes"] = deep_input(paper, source)
         sources[paper_id] = source
-        inputs.append(Paper(paper_id, str(paper["version"]), paper["title"], paper["abstract"],
-                            _json(source["pages"])))
+        inputs.append(item)
     if not inputs:
         return False
 
     batch = run_batch(inputs, root / "analysis.sqlite3", task=DEEP_TASK, result_schema=DEEP_SCHEMA,
-                      batch_size=len(inputs), timeout=timeout, retry_limit=1,
+                      batch_size=1, timeout=timeout, retry_limit=1,
                       accept_result=lambda paper, result: _valid_quotes(result, papers[paper.paper_id],
-                                                                       sources[paper.paper_id]))
+                                                                       sources[paper.paper_id]["quotes"]))
     failures.update(_evidence_failures(batch["attempts"]))
     report["deep_evidence_failures"] = dict(failures)
     for attempt in batch["attempts"]:
@@ -302,13 +332,15 @@ def _deep_read(store, root, run_key, publication_date, papers, pending, reserves
             paper_id = row["paper_id"]
             paper = papers[paper_id]
             source = sources[paper_id]
+            result = resolve_quotes(row["result"], source["quotes"])
             evidence = {"paper_id": paper_id, "version": paper["version"], "title": paper["title"],
                         "url": source["url"], "pdf_sha256": source["sha256"], "publication_date": publication_date}
             ideas = [{**idea, "evidence": [{**quote, **evidence} for quote in idea["evidence"]]}
-                     for idea in row["result"]["ideas"]]
+                     for idea in result["ideas"]]
             store.execute("UPDATE deep_readings SET status = 'read', result = ? "
                           "WHERE publication_date = ? AND paper_id = ?",
-                          (_json({"ideas": ideas, "call_id": row["call_id"]}), run_key, paper_id))
+                          (_json({"ideas": ideas, "call_id": row["call_id"], "analysis": result["analysis"],
+                                  "source": evidence, "truncated": source.get("truncated", False), "cache_key": row["cache_key"]}), run_key, paper_id))
         _save_report(store, run_key, report)
     exhausted = [key for key in batch["pending_paper_ids"] if failures[key] >= MAX_EVIDENCE_FAILURES]
     if exhausted and not paused:

@@ -240,13 +240,41 @@ interface Digest {
   profile: string
   publication_date: string
   preliminary: boolean
+  conference_pool: boolean
+  replayed: boolean
+  topics: Record<string, number>
   categories: Record<string, number>
   counts: Record<string, number>
   papers: Paper[]
   total: number
 }
 
-const views = { all: '全部前沿', picks: '每日精选', explore: '跨领域探索', history: '历史推荐', classic: '历史经典' }
+const views = { all: '全部论文', picks: '前沿精选', history: '顶会精选', explore: '方法迁移' }
+
+function Reconstruction({ result }: { result: NonNullable<Paper['deep_result']> }) {
+  const { analysis, source } = result
+  if (!analysis) return null
+  const steps = [
+    ['background', '研究背景'], ['failure', '最小失效案例'], ['reasoning', '独立推演'],
+    ['innovation', '推导关键创新'], ['comparison', '前序工作与创新增量'],
+    ['experiments', '审查实验与其他解释'], ['hypothesis', '后续假设与证伪实验'],
+  ]
+  return <section>
+    <h3>重新发明这篇论文</h3>
+    <p>推演是事后重建。先独立解决，再展开作者方案。引文已定位，论断和创新性仍需对照原文与前序工作核实。</p>
+    {result.truncated && <p>长文节选，未覆盖全部内容。</p>}
+    {steps.map(([key, title], i) => <details className="paper-details" key={key} open={i < 3}>
+      <summary>0{i + 1} · {title}</summary>
+      <p style={{whiteSpace: 'pre-wrap'}}>{analysis[key].text || '证据不足，暂不提出结论。'}</p>
+      {!!analysis[key].evidence.length && <details>
+        <summary>查看原文片段（可能透露方案）</summary>
+        {analysis[key].evidence.map(({page, quote}, index) => <blockquote key={index}>
+        {source?.url?.startsWith('https://') ? <a href={source.url + '#page=' + page} target="_blank" rel="noreferrer">第 {page} 页 ↗</a> : <>第 {page} 页</>} · {quote}
+      </blockquote>)}
+      </details>}
+    </details>)}
+  </section>
+}
 const filters = { keyword: '标题、摘要或编号', topic: '主题或分类', author: '作者', institution: '机构', minimum: '最低分', maximum: '最高分' }
 type ReadingAction = 'queue' | 'dequeue' | 'rough' | 'deep' | 'synthesize' | 'skip' | 'restore' | 'save' | 'unsave'
 
@@ -360,8 +388,11 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
           <button key={field} disabled={busy} aria-pressed={!!paper[field]} onClick={() => void act(paper[field] ? no : yes, [paper])}>{paper[field] ? remove : add}</button>)}
       </div>} />
       {paper.deep_result?.ideas && <details className="surface operations-card"><summary>全文精读结果</summary>
+        <Reconstruction result={paper.deep_result} />
+        {!!paper.deep_result.ideas.length && <details><summary>提炼的科研思想</summary>
         {paper.deep_result.ideas.map(idea => <div key={idea.title}><h3>{idea.title}</h3><p>{idea.principle}</p>
           {idea.evidence.map(entry => <blockquote key={entry.quote}>第 {entry.page} 页 · {entry.quote}</blockquote>)}</div>)}
+        </details>}
       </details>}
     </div>
   }
@@ -377,6 +408,7 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
   return <div className="digest stack">
     <PageHeader title="每日 Digest" actions={<Link className="button-link" href="/pipeline">运行进度 <ArrowRight aria-hidden="true" /></Link>}>
       {data?.profile === 'llm-serving' ? 'LLM Serving' : data?.profile?.toUpperCase()} · 采集 {counts.all ?? 0} 篇前沿 · 已读 {counts.read ?? 0} · 待读 {counts.queued ?? 0}
+      {data?.replayed && ' · 新版回放，选择具体日期可查看原始推荐'}
       {data?.preliminary && ' · 初步评分，元数据补全中'}
     </PageHeader>
     <div className="digest-nav">
@@ -385,7 +417,7 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
         {data?.dates.map(date => <option key={date}>{date}</option>)}
       </select>
       {Object.entries(views).map(([id, name]) => <button key={id} aria-pressed={!shelf && id === view}
-        onClick={() => { setShelf(''); change('view', id) }}>{name} {counts[id] ?? 0}</button>)}
+        onClick={() => { setShelf(''); change('view', id) }}>{id === 'history' && data && !data.conference_pool ? '历史推荐' : name} {counts[id] ?? 0}</button>)}
       <button aria-pressed={shelf === 'queue'} onClick={() => setShelf('queue')}>跨期待读 {queued.length}</button>
       <button aria-pressed={shelf === 'library'} onClick={() => setShelf('library')}>选读记录</button>
     </div>
@@ -400,6 +432,10 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
         <Button size="sm" type="submit">筛选</Button>
         <button type="reset" onClick={() => { const next = new URLSearchParams(params); for (const k of [...Object.keys(filters), 'state', 'offset']) next.delete(k); setParams(next) }}>重置</button>
       </form>
+      {!!Object.keys(data?.topics ?? {}).length && <details className="digest-categories">
+        <summary>精选方向分布 · 多标签统计</summary><div>{Object.entries(data?.topics ?? {}).map(([name, count]) =>
+          <span key={name}>{name} {count}</span>)}</div>
+      </details>}
       <details className="digest-categories"><summary>学科分布 · {Object.keys(data?.categories ?? {}).length} 个主分类</summary>
         {Object.entries(data?.categories ?? {}).sort((a, b) => b[1] - a[1]).map(([name, n]) => <span key={name}>{name} {n}</span>)}
       </details>

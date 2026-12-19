@@ -9,6 +9,16 @@ interface Institution {
   confidence?: 'verified' | 'contemporaneous' | 'recent'
 }
 
+interface Publication {
+  venue: string
+  year: number
+  status: 'accepted' | 'published' | 'withdrawn' | 'rejected'
+  track: string
+  presentation?: string
+  evidence_url: string
+  checked_at: string
+}
+
 export interface Paper {
   paper_id: string
   version: string
@@ -16,7 +26,7 @@ export interface Paper {
   abstract: string
   authors?: ({ name: string; affiliations?: string[]; institutions?: Institution[] } | string)[]
   institutions?: Institution[]
-  verified_institutions?: Institution[]
+  predecessors?: { title: string; url: string }[]
   submitted_at?: string | null
   published_at?: string | null
   primary_category?: string
@@ -28,15 +38,10 @@ export interface Paper {
   selection?: string | null
   score?: number
   publication_date?: string
-  preference_probability?: number
-  history_bonus?: number
-  institution_bonus?: number
-  author_bonus?: number
-  topic_bonus?: number
-  classic_reason?: string
-  cited_by_count?: number
-  normalized_percentile?: number
-  originality_signal?: boolean
+  match?: 'direct' | 'problem' | 'transfer'
+  reason?: string
+  publication?: Publication
+  events?: Publication[]
   queued?: boolean
   is_read?: boolean
   vote?: Vote
@@ -45,9 +50,13 @@ export interface Paper {
   depth?: 'rough' | 'deep'
   include_ideas?: boolean
   deep_run?: string
-  deep_result?: { ideas: { title: string; principle: string; evidence: Evidence[] }[] } | null
+  deep_result?: {
+    analysis?: Record<string, { text: string; evidence: {page: number; quote: string}[] }>
+    source?: {url: string; pdf_sha256: string}
+    truncated?: boolean
+    ideas: { title: string; principle: string; evidence: Evidence[] }[] } | null
   reading?: {
-    result?: { summary?: string; mechanism?: string; design?: string; rationale?: string; claim?: string; limitations?: string[]; evidence?: string[] }
+    result?: { summary?: string; mechanism?: string; motivation?: string; claim?: string; limitations?: string[]; evidence?: string[] }
   } | null
 }
 
@@ -172,9 +181,7 @@ export interface Inspiration {
 export interface Settings {
   frontier_budget: number
   historical_budget: number
-  exploration_fraction: number
-  minimum_relevance: number
-  weights: { relevance: number; institution: number; history: number }
+  interests: Record<string, number>
 }
 
 export interface Schedule {
