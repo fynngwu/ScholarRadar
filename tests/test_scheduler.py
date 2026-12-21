@@ -8,19 +8,49 @@ from unittest.mock import patch
 
 from scholarradar.automation import claim_job, execute_job, pipeline_status
 from scholarradar.pipeline import _save
-from scholarradar.daily import EmptyRelease
+from scholarradar.daily import EmptyRelease, PendingRelease
 from scholarradar.knowledge import prepare_store
 from scholarradar.knowledge_graph import add_concepts, database
 from test_knowledge import concept
-from scholarradar.scheduler import due_slot, schedule_status, tick, update_schedule
+from scholarradar.scheduler import schedule_plan, schedule_status, tick, update_schedule
 
 
 class SchedulerTests(TestCase):
-    def test_weekday_cutoff_and_weekend_compensation(self):
-        before = datetime.fromisoformat("2026-12-14T02:19:59+00:00")
-        after = datetime.fromisoformat("2026-12-14T02:20:00+00:00")
-        self.assertEqual(due_slot(before, "10:20").isoformat(), "2026-12-11T10:20:00+08:00")
-        self.assertEqual(due_slot(after, "10:20").isoformat(), "2026-12-14T10:20:00+08:00")
+    def test_weekday_schedule_and_display_agree(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        friday = datetime.fromisoformat("2026-12-18T13:20+08:00")
+        monday = friday + timedelta(days=3)
+        self.assertIsNone(schedule_plan(root, friday)["next_run_at"])
+        update_schedule(root, {"enabled": True, "mode": "manual", "time": "13:20"})
+        for now in (friday + timedelta(days=1), friday + timedelta(days=2), monday - timedelta(minutes=1)):
+            self.assertEqual(schedule_plan(root, now)["next_run_at"], monday)
+            self.assertIsNone(tick(root, now))
+        _save(root / "schedule-status.json", {"slot": "2026-12-21T10:20+08:00", "status": "waiting",
+                                             "next_retry_at": "2026-12-21T12:12+08:00"})
+        self.assertEqual(schedule_plan(root, monday)["next_run_at"], monday)
+        with patch("scholarradar.scheduler.execute_job", return_value={"status": "completed",
+                   "finished_at": monday.isoformat()}) as run:
+            tick(root, monday)
+            tick(root, monday)
+            run.assert_called_once()
+        self.assertEqual(schedule_plan(root, monday)["next_run_at"], monday + timedelta(days=1))
+
+    def test_pending_is_bounded_and_current_empty_feed_is_final(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        update_schedule(root, {"enabled": True, "mode": "manual", "time": "13:20"})
+        now = datetime.fromisoformat("2026-12-17T13:20+08:00")
+        with patch("scholarradar.automation.timestamp", side_effect=lambda: now.isoformat()), \
+                patch("scholarradar.pipeline.collect", side_effect=PendingRelease("mixed dates")) as collect:
+            for delay in (5, 15, 30, 60, 60):
+                tick(root, now)
+                now += timedelta(minutes=delay)
+                self.assertEqual(schedule_plan(root, now - timedelta(seconds=1))["next_run_at"], now)
+            tick(root, now)
+            self.assertEqual(schedule_plan(root, now)["next_run_at"].isoformat(), "2026-12-18T13:20:00+08:00")
+            now = schedule_plan(root, now)["next_run_at"]
+            collect.side_effect = EmptyRelease("2026-12-18")
+            tick(root, now)
+            self.assertEqual(schedule_plan(root, now)["next_run_at"], now + timedelta(days=3))
 
     def test_manual_schedule_waits_for_archive_lock_and_dispatches_only_once(self):
         with TemporaryDirectory() as directory:
@@ -115,7 +145,7 @@ class SchedulerTests(TestCase):
         with sqlite3.connect(database(root)) as store:
             prepare_store(store)
             add_concepts(store, [concept("new-1")])
-        now = datetime.fromisoformat("2027-05-01T10:21:00+08:00")
+        now = datetime.fromisoformat("2027-04-30T10:21:00+08:00")
         papers = [{"paper_id": "2704.01234", "version": "1", "title": "Inference", "abstract": "Serving",
                    "primary_category": "cs.DC", "authors": [], "submitted_at": "2027-04-29T00:00:00Z"}]
         with (patch("scholarradar.pipeline.collect", return_value={"publication_date": "2027-04-30", "papers": papers}),

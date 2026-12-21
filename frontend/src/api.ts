@@ -185,6 +185,7 @@ export interface Settings {
 }
 
 export interface Schedule {
+  next_run_at: string | null
   enabled: boolean
   time: string
   mode: 'auto' | 'manual'

@@ -2,14 +2,18 @@
 
 import argparse
 from collections import Counter
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from itertools import islice
+from http.client import HTTPSConnection
 import json
+import os
+from ssl import SSLError
 from pathlib import Path
 import time
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.error import URLError
+from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 from xml.etree import ElementTree as ET
 
 from scholarradar.metadata import ARXIV, ID, read_atom
@@ -37,10 +41,35 @@ class EmptyRelease(PendingRelease):
         self.publication_date = publication_date
 
 
+class _ArxivConnection(HTTPSConnection):
+    def connect(self):
+        try:
+            super().connect()
+        except SSLError:
+            raise
+        except OSError as error:
+            raise ConnectionError(f"arXiv 连接失败：{error}") from error
+        self.sock.settimeout(30)
+
+
+class _ArxivHandler(HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(_ArxivConnection, request)
+
+
 def download(url):
     request = Request(url, headers={"User-Agent": "ScholarRadar/0.1 (arXiv metadata)"})
     try:
-        with urlopen(request, timeout=90 if url.startswith(ATOM_API) else 30) as response:
+        opener = build_opener(ProxyHandler({}), _ArxivHandler())
+        try:
+            response = opener.open(request, timeout=5)
+        except URLError as error:
+            proxy = os.getenv("SCHOLARRADAR_ARXIV_PROXY")
+            if not proxy or not isinstance(error.reason, ConnectionError):
+                raise
+            request.set_proxy(proxy, "http")
+            response = opener.open(request, timeout=5)
+        with response:
             return response.read()
     except OSError as error:
         error.add_note(url.partition("?")[0])
@@ -100,6 +129,9 @@ def collect(categories, *, expected_date=None, rss_dir=None):
         raw = (rss_dir / f"{category}.xml").read_bytes() if rss_dir else download(source)
         day, build, counts, entries = read_rss(raw, category)
         if expected_date is None:
+            today = datetime.now(timezone(timedelta(hours=8))).date()
+            if not rss_dir and today.weekday() < 5 and day < today.isoformat():
+                raise PendingRelease(f"arXiv {category} 仍为 {day}，等待 {today} 公告")
             expected_date = day
         if day != expected_date:
             raise PendingRelease(f"{category} returned {day}, expected {expected_date}")

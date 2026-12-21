@@ -207,7 +207,7 @@ function ScheduleForm({ initial }: { initial: Schedule }) {
   return <Card className="surface operations-card">
     <h2>自动运行</h2>
     <form className="form-stack" onSubmit={save}>
-      <label><input type="checkbox" checked={settings.enabled} onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })} /> 启用{settings.mode === 'manual' ? '每日' : '工作日'}自动运行</label>
+      <label><input type="checkbox" checked={settings.enabled} onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })} /> 启用工作日自动运行（周一至周五）</label>
       <label className="control"><span>北京时间</span><input type="time" required value={settings.time}
         onChange={(event) => setSettings({ ...settings, time: event.target.value })} /></label>
       <label className="control"><span>运行模式</span><select value={settings.mode} onChange={(event) =>

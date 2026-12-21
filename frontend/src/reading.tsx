@@ -2,7 +2,7 @@ import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRotateRight, Book
 import { Button, Card } from '@heroui/react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { ArchiveDay, Day, Paper, Pipeline, Resource, Statistics, Vote } from './api'
+import type { ArchiveDay, Day, Paper, Pipeline, Resource, Schedule, Statistics, Vote } from './api'
 import { api, messageFor, useResource } from './api'
 import { Empty, formatDate, formatNumber, formatTime, Link, PageHeader, PaperCard, Result, SectionHeading, Status, Tag } from './components'
 import type { Icon, Votes } from './components'
@@ -307,6 +307,8 @@ export function Recommendations({ pipeline, votes, refresh, onVotes }: { pipelin
     setParams(next)
   }
   const library = useResource<{ papers: Paper[] }>('/reading', 5000)
+  const schedule = useResource<Schedule>('/schedule', 30000)
+  const plan = schedule.data
   const submitting = useRef(false)
   const [starting, setStarting] = useState(false)
   const [updateError, setUpdateError] = useState('')
@@ -345,6 +347,7 @@ export function Recommendations({ pipeline, votes, refresh, onVotes }: { pipelin
     if (pipeline.data && !pipeline.data.running) {
       resource.reload()
       library.reload()
+      schedule.reload()
     }
   }, [pipeline.data?.finished_at])
 
@@ -446,6 +449,9 @@ export function Recommendations({ pipeline, votes, refresh, onVotes }: { pipelin
         <strong>{problem ? '无法确认更新' : updating ? progress : last ? updateResults[last.status] : '暂无检查记录'}</strong>
         <span>最新公告 {data?.dates[0] ?? '—'}</span>
         <span>上次检查 {formatTime(last?.finished_at)}</span>
+        {plan && <span>{plan.next_run_at
+          ? `预计下次${plan.last?.next_retry_at ? '重试' : '更新'} ${formatTime(plan.next_run_at)}`
+          : '自动更新已关闭'}</span>}
       </div>
       {(problem || (!updating && last?.detail && last.status !== 'unchanged')) &&
         <div className="update-detail">{problem || last?.detail} · <Link className="text-link" href="/pipeline">查看流水线</Link></div>}

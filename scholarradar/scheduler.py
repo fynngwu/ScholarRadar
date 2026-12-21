@@ -14,7 +14,7 @@ from scholarradar.pipeline import _read, _save
 
 SHANGHAI = timezone(timedelta(hours=8), "Asia/Shanghai")
 POLL_SECONDS = 30
-DEFAULT = {"enabled": False, "time": "10:20", "mode": "auto"}
+DEFAULT = {"enabled": False, "time": "13:20", "mode": "auto"}
 LOGGER = logging.getLogger(__name__)
 
 
@@ -32,23 +32,32 @@ def update_schedule(root, settings):
     return settings
 
 
-def schedule_status(root):
+def schedule_status(root, now=None):
     path = root / "schedule-status.json"
     if not path.is_file():
         return None
     status = _read(path)
-    if status["slot"][:10] != datetime.now(SHANGHAI).date().isoformat():
+    if status["slot"][:10] != (now or datetime.now(SHANGHAI)).date().isoformat():
         status.pop("next_retry_at", None)
     return status
 
 
-def due_slot(now, clock, *, weekdays=True):
-    local = now.astimezone(SHANGHAI)
-    scheduled_time = time.fromisoformat(clock)
-    date = local.date() - timedelta(days=local.time() < scheduled_time)
-    while weekdays and date.weekday() >= 5:
-        date -= timedelta(days=1)
-    return datetime.combine(date, scheduled_time, SHANGHAI)
+def schedule_plan(root, now=None):
+    now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
+    settings = read_schedule(root)
+    last = schedule_status(root, now)
+    slot = datetime.combine(now.date(), time.fromisoformat(settings["time"]), SHANGHAI)
+    if last:
+        if last["slot"] != slot.isoformat(timespec="minutes") or now.weekday() >= 5:
+            last.pop("next_retry_at", None)
+        if last.get("next_retry_at"):
+            slot = datetime.fromisoformat(last["next_retry_at"])
+        elif last["slot"][:10] == now.date().isoformat() and (
+                last["slot"] == slot.isoformat(timespec="minutes") or last["status"] in {"completed", "running"}):
+            slot += timedelta(days=1)
+    while slot.weekday() >= 5:
+        slot += timedelta(days=1)
+    return {**settings, "last": last, "next_run_at": max(now, slot) if settings["enabled"] else None}
 
 
 def _period_slots(now, clock):
@@ -66,10 +75,11 @@ def _finish(path, marker, result):
     status = {"slot": slot, "status": result["status"], "finished_at": result["finished_at"]}
     if result.get("error"):
         status["error"] = result["error"]
-    if result.get("stage") == "no_release":
+    if (result.get("stage") == "no_release" and result.get("publication_date") != slot[:10]
+            and not (path.parent / slot[:10] / "historical-selection.json").is_file()):
         status.update(status="waiting", error=result["summary"]["warnings"][0])
-    if result.get("retryable") or status["status"] == "waiting":
-        count = marker.get("retries", 0)
+    count = marker.get("retries", 0)
+    if result.get("retryable") or (status["status"] == "waiting" and count < 5):
         delay = (5, 15, 30, 60)[min(count, 3)]
         retry = datetime.fromisoformat(result["finished_at"]).astimezone(SHANGHAI) + timedelta(minutes=delay)
         if retry.date() == datetime.fromisoformat(slot).date():
@@ -83,6 +93,8 @@ def _finish(path, marker, result):
 def _dispatch(root, path, slot, request, now):
     marker = _read(path) if path.is_file() else {}
     release = None
+    if request["stage"] in {"auto", "recommend"} and marker.get("slot") != slot and marker.get("status") != "completed":
+        marker = {}
     running = marker.get("status") == "running"
     if running:
         slot = marker["slot"]
@@ -116,18 +128,24 @@ def _dispatch(root, path, slot, request, now):
 
 
 def tick(root, now=None):
-    settings = read_schedule(root)
+    now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
+    settings = schedule_plan(root, now)
     if not settings["enabled"]:
         return None
-    now = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
     clock = settings["time"]
-    slot = due_slot(now, clock, weekdays=settings["mode"] == "auto").isoformat(timespec="minutes")
+    slot = datetime.combine(now.date(), time.fromisoformat(clock), SHANGHAI)
     lease = try_lock(root / ".schedule.lock")
     if lease is None:
         return None
     with lease:
         daily = "auto" if settings["mode"] == "auto" else "recommend"
-        result = _dispatch(root, root / "schedule-status.json", slot, {"stage": daily, "scheduled_for": slot}, now)
+        result = None
+        last = settings["last"] or {}
+        # Reconcile a worker interrupted during this slot even if the next run is tomorrow.
+        if settings["next_run_at"] <= now or (now.weekday() < 5 and last.get("slot") == slot.isoformat(timespec="minutes")
+                                               and last["status"] in {"running", "failed", "partial"}):
+            slot = slot.isoformat(timespec="minutes")
+            result = _dispatch(root, root / "schedule-status.json", slot, {"stage": daily, "scheduled_for": slot}, now)
         if result is not None or daily == "recommend":
             return result
         with graph_reader(root) as store:

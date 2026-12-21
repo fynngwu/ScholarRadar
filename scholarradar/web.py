@@ -245,7 +245,7 @@ def create_app(root=None, frontend=None):
 
     @service.get("/api/schedule")
     def schedule():
-        return {**scheduler.read_schedule(root), "last": scheduler.schedule_status(root),
+        return {**scheduler.schedule_plan(root),
                 "last_recommendation": max(reading.digest_dates(root), default=None)}
 
     @service.put("/api/schedule")

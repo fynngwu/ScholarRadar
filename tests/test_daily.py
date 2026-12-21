@@ -1,9 +1,10 @@
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from scholarradar.daily import add_atom, collect, main, read_rss
+from scholarradar.daily import _ArxivConnection, add_atom, collect, download, main, read_rss
 
 
 DAY = "Wed, 09 Dec 2026 00:00:00 -0500"
@@ -25,6 +26,32 @@ def feed(category, day=DAY):
 
 
 class DailyTests(TestCase):
+    @patch("scholarradar.daily.time.sleep")
+    @patch.dict("os.environ", SCHOLARRADAR_ARXIV_PROXY="proxy.test:7897")
+    def test_direct_and_single_connect_fallback(self, sleep):
+        url = "https://rss.arxiv.org/rss/cs"
+        with patch("scholarradar.daily.HTTPSConnection.connect", side_effect=TimeoutError) as connect:
+            with self.assertRaises(URLError):
+                download(url)
+            self.assertEqual(connect.call_count, 2)
+        with patch("scholarradar.daily.HTTPSConnection.connect"):
+            connection = _ArxivConnection("rss.arxiv.org")
+            connection.sock = Mock()
+            connection.connect()
+            connection.sock.settimeout.assert_called_once_with(30)
+        with patch("scholarradar.daily.build_opener") as build:
+            start = build.return_value.open
+            start.return_value.read.return_value = b"ok"
+            self.assertEqual(download(url), b"ok")
+            self.assertEqual(start.call_args.kwargs["timeout"], 5)
+            self.assertEqual(start.call_args.args[0].host, "rss.arxiv.org")
+            for error in (TimeoutError(), HTTPError(url, 429, "", {}, None), HTTPError(url, 503, "", {}, None)):
+                start.reset_mock()
+                start.side_effect = error
+                with self.assertRaises(type(error)):
+                    download(url)
+                start.assert_called_once()
+
     def test_first_release_and_submission_are_separate(self):
         day, _, counts, papers = read_rss(feed("cs.DS"), "cs.DS")
         self.assertEqual((day, counts["new"], counts["cross"]), ("2026-12-09", 1, 1))
