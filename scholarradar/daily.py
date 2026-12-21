@@ -121,6 +121,7 @@ def read_rss(source, category):
 def collect(categories, *, expected_date=None, rss_dir=None):
     papers = {}
     feeds = {}
+    today = datetime.now(timezone(timedelta(hours=8))).date()
     categories = list(dict.fromkeys(categories))
     categories = [category for category in categories if category.split(".")[0] not in categories
                   or "." not in category]
@@ -129,7 +130,6 @@ def collect(categories, *, expected_date=None, rss_dir=None):
         raw = (rss_dir / f"{category}.xml").read_bytes() if rss_dir else download(source)
         day, build, counts, entries = read_rss(raw, category)
         if expected_date is None:
-            today = datetime.now(timezone(timedelta(hours=8))).date()
             if not rss_dir and today.weekday() < 5 and day < today.isoformat():
                 raise PendingRelease(f"arXiv {category} 仍为 {day}，等待 {today} 公告")
             expected_date = day
@@ -142,6 +142,9 @@ def collect(categories, *, expected_date=None, rss_dir=None):
                 raise ValueError(f"Conflicting first announcement: {paper_id}")
             papers.setdefault(paper_id, paper)
     if not feeds or not any(sum(feed["counts"].values()) for feed in feeds.values()):
+        # The feed date can roll over before arXiv populates the items.
+        if feeds and not rss_dir and today.weekday() < 5 and expected_date == today.isoformat():
+            raise PendingRelease(f"arXiv {today} 各学科公告均为空，等待发布")
         raise EmptyRelease(expected_date)
     return {"publication_date": expected_date, "feeds": feeds, "papers": list(papers.values())}
 

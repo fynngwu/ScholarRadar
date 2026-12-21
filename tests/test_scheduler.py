@@ -35,7 +35,7 @@ class SchedulerTests(TestCase):
             run.assert_called_once()
         self.assertEqual(schedule_plan(root, monday)["next_run_at"], monday + timedelta(days=1))
 
-    def test_pending_is_bounded_and_current_empty_feed_is_final(self):
+    def test_pending_is_bounded_and_current_empty_feed_retries(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         update_schedule(root, {"enabled": True, "mode": "manual", "time": "13:20"})
         now = datetime.fromisoformat("2026-12-17T13:20+08:00")
@@ -50,7 +50,8 @@ class SchedulerTests(TestCase):
             now = schedule_plan(root, now)["next_run_at"]
             collect.side_effect = EmptyRelease("2026-12-18")
             tick(root, now)
-            self.assertEqual(schedule_plan(root, now)["next_run_at"], now + timedelta(days=3))
+            self.assertEqual(schedule_plan(root, now)["next_run_at"], now + timedelta(minutes=5))
+            self.assertIsNone(tick(root, now + timedelta(minutes=4)))
 
     def test_manual_schedule_waits_for_archive_lock_and_dispatches_only_once(self):
         with TemporaryDirectory() as directory:
@@ -148,14 +149,23 @@ class SchedulerTests(TestCase):
         now = datetime.fromisoformat("2027-04-30T10:21:00+08:00")
         papers = [{"paper_id": "2704.01234", "version": "1", "title": "Inference", "abstract": "Serving",
                    "primary_category": "cs.DC", "authors": [], "submitted_at": "2027-04-29T00:00:00Z"}]
-        with (patch("scholarradar.pipeline.collect", return_value={"publication_date": "2027-04-30", "papers": papers}),
+        with (patch("scholarradar.automation.timestamp", side_effect=lambda: now.isoformat()),
+              patch("scholarradar.pipeline.collect", return_value={"publication_date": "2027-04-30", "papers": papers}) as collect,
               patch("scholarradar.preferences.train_preferences") as train,
               patch("scholarradar.pipeline._discover", return_value={"papers": [], "errors": []}),
               patch("scholarradar.pipeline._enrich_and_rank", return_value={
                   "selection": {"papers": papers, "batches": [], "reading_budget": {"historical": 0}}, "papers": papers}),
               patch("scholarradar.batch._run_codex") as dsf,
               patch("scholarradar.knowledge.review_period") as review):
+            collect.side_effect = PendingRelease("各学科公告均为空，等待发布")
+            for delay in (5, 15):
+                tick(root, now)
+                self.assertEqual(pipeline_status(root)["last_update"]["status"], "pending")
+                now += timedelta(minutes=delay)
+            collect.side_effect = None
             result = tick(root, now)
+            self.assertEqual(schedule_status(root)["status"], "completed")
+            self.assertIsNone(tick(root, now + timedelta(minutes=30)))
             self.assertEqual(result["stage"], "recommend", result)
             self.assertEqual(result["summary"]["usage"]["sessions"], 0)
             self.assertTrue((root / "2027-04-30/digest.json").exists())

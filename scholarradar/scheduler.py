@@ -75,8 +75,7 @@ def _finish(path, marker, result):
     status = {"slot": slot, "status": result["status"], "finished_at": result["finished_at"]}
     if result.get("error"):
         status["error"] = result["error"]
-    if (result.get("stage") == "no_release" and result.get("publication_date") != slot[:10]
-            and not (path.parent / slot[:10] / "historical-selection.json").is_file()):
+    if result.get("stage") == "no_release" and not (path.parent / slot[:10] / "historical-selection.json").is_file():
         status.update(status="waiting", error=result["summary"]["warnings"][0])
     count = marker.get("retries", 0)
     if result.get("retryable") or (status["status"] == "waiting" and count < 5):

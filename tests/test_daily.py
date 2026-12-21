@@ -1,10 +1,11 @@
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from scholarradar.daily import _ArxivConnection, add_atom, collect, download, main, read_rss
+from scholarradar.daily import EmptyRelease, PendingRelease, _ArxivConnection, add_atom, collect, download, main, read_rss
 
 
 DAY = "Wed, 09 Dec 2026 00:00:00 -0500"
@@ -51,6 +52,18 @@ class DailyTests(TestCase):
                 with self.assertRaises(type(error)):
                     download(url)
                 start.assert_called_once()
+
+    @patch("scholarradar.daily.datetime")
+    def test_empty_weekday_can_precede_real_items(self, clock):
+        clock.now.return_value = datetime.fromisoformat("2026-12-09T13:20+08:00")
+        empty = feed("cs.DS").split("<item>")[0] + "</channel></rss>"
+        with patch("scholarradar.daily.download", side_effect=[empty, feed("cs.DS"), empty]):
+            with self.assertRaisesRegex(PendingRelease, "等待发布"):
+                collect(["cs.DS"])
+            self.assertEqual(len(collect(["cs.DS"])["papers"]), 1)
+            clock.now.return_value = datetime.fromisoformat("2026-12-12T13:20+08:00")
+            with self.assertRaises(EmptyRelease):
+                collect(["cs.DS"])
 
     def test_first_release_and_submission_are_separate(self):
         day, _, counts, papers = read_rss(feed("cs.DS"), "cs.DS")
