@@ -122,7 +122,7 @@ export function App() {
       case '/archive': return <ArchivePage />
       case '/papers': return <Papers key={query} params={route.params} votes={votes} />
       case '/':
-      case '/recommendations': return <Recommendations votes={votes} refresh={feedbackRevision} onVotes={(papers, vote) => {
+      case '/recommendations': return <Recommendations pipeline={pipeline} votes={votes} refresh={feedbackRevision} onVotes={(papers, vote) => {
         setValues((current) => ({ ...current, ...Object.fromEntries(papers.map((paper) => [paper.paper_id, vote])) }))
         setFeedbackRevision((revision) => revision + 1)
       }} />

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from scholarradar.automation import claim_job, execute_job, pipeline_status
 from scholarradar.catalog import list_days, search_papers, sync_catalog
-from scholarradar.daily import EmptyRelease
+from scholarradar.daily import EmptyRelease, PendingRelease
 
 
 def archive_day(root, date, papers):
@@ -46,6 +46,25 @@ class CatalogTests(unittest.TestCase):
 
 
 class WorkerTests(unittest.TestCase):
+    def test_digest_update_distinguishes_empty_incomplete_and_failed_checks(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        for response, expected in [(EmptyRelease("2026-12-20"), "unchanged"),
+                                   (PendingRelease("feeds disagree"), "pending"),
+                                   (TimeoutError("timeout"), "failed")]:
+            with self.subTest(expected=expected), patch("scholarradar.pipeline.collect", side_effect=response), \
+                    patch("scholarradar.automation.LOGGER.exception"):
+                lock, state = claim_job(root, None, request={"stage": "update"})
+                self.assertIsNone(claim_job(root, None, request={"stage": "update"})[0])
+                execute_job(root, lock, state)
+                update = pipeline_status(root)["last_update"]
+                self.assertEqual(update["status"], expected)
+                self.assertEqual(update["detail"], str(response))
+                self.assertTrue(update["finished_at"])
+                lock, state = claim_job(root, None, request={"stage": "report"})
+                with lock:
+                    self.assertEqual(pipeline_status(root)["last_update"], update)
+                    self.assertFalse(state["updating"])
+
     def test_empty_release_does_not_publish_and_releases_lock(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

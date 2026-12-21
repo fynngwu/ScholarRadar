@@ -38,11 +38,30 @@ def _job_lock(root):
     return try_lock(root / ".automation.lock")
 
 
+def _updates_digest(request):
+    return request.get("stage") == "update" or (request.get("stage") == "recommend" and "scheduled_for" in request)
+
+
+def _last_update(state):
+    if not _updates_digest(state.get("request") or {}):
+        return state.get("last_update")
+    result = state["status"]
+    detail = state.get("error")
+    if state.get("stage") == "no_release":
+        detail = state["summary"]["warnings"][0]
+        # EmptyRelease carries a date. Only the completed checkpoint check has this other known outcome.
+        unchanged = state.get("publication_date") or detail.startswith("arXiv 尚未更新，最近已推荐 ")
+        result = "unchanged" if unchanged else "pending"
+    elif state.get("summary", {}).get("source_errors"):
+        result, detail = "partial", "部分会议数据源不可用，已保留可用结果"
+    return {"status": result, "finished_at": state.get("finished_at"), "detail": detail}
+
+
 def pipeline_status(root):
     path = root / STATE
     state = _read(path) if path.is_file() else {"status": "idle"}
     if state["status"] != "running":
-        return {**state, "running": False}
+        return {**state, "running": False, "last_update": _last_update(state)}
     lock = _job_lock(root)
     if lock is None:
         return {**state, "running": True}
@@ -50,8 +69,9 @@ def pipeline_status(root):
         state = _read(path)
         if state["status"] == "running":
             state.update(status="failed", running=False, interrupted=True, finished_at=timestamp(), error="上次运行中断，可续跑上次任务")
+            state.update(updating=False, last_update=_last_update(state))
             _save(path, state)
-    return {**state, "running": False}
+    return state
 
 
 def claim_job(root, publication_date, *, request=None, resume=False, manual=False):
@@ -59,8 +79,8 @@ def claim_job(root, publication_date, *, request=None, resume=False, manual=Fals
     if lock is None:
         return None, pipeline_status(root)
     try:
+        previous = _read(root / STATE) if (root / STATE).is_file() else {}
         if resume:
-            previous = _read(root / STATE) if (root / STATE).is_file() else {}
             if previous.get("status") not in {"running", "partial", "failed"}:
                 raise ValueError("没有需要续跑的上次任务")
             publication_date = previous.get("publication_date")
@@ -72,6 +92,8 @@ def claim_job(root, publication_date, *, request=None, resume=False, manual=Fals
                 raise ValueError("请重新选择阅读或归纳任务")
         state = {"running": True, "status": "running", "stage": "collecting", "started_at": timestamp(),
                  "publication_date": publication_date, "request": request or {"stage": "auto"}}
+        state["last_update"] = previous.get("last_update") if previous.get("running") else _last_update(previous)
+        state["updating"] = _updates_digest(state["request"])
         _save(root / STATE, state)
     except BaseException:
         lock.close()
@@ -83,7 +105,7 @@ def _run_stage(root, request, progress, options, deep_limit):
     from scholarradar.knowledge import read_deep, review_period, synthesize_day
     from scholarradar.reading import run_selected, synthesize_selected
 
-    stage = request["stage"]
+    stage = "recommend" if request["stage"] == "update" else request["stage"]
     release = options["publication_date"]
     if stage in {"knowledge_weekly", "knowledge_monthly"}:
         period = request.get("period") or release or datetime.now(timezone(timedelta(hours=8))).date().isoformat()
@@ -95,7 +117,9 @@ def _run_stage(root, request, progress, options, deep_limit):
     if keys and stage in {"rough", "deep"}:
         result = run_selected(root, stage, keys, request.get("include_ideas"), progress)
         return stage, release, result, result["partial"]
-    if stage == "collect" or (stage == "recommend" and request.get("scheduled_for") and not release):
+    if stage == "collect" or (_updates_digest(request) and not release):
+        if not options["config_path"]["preferred_categories"]:
+            raise ValueError("未配置 arXiv 采集分类，无法检查公告")
         directory, source = collect_day(root, release, options["config_path"], options["rss_dir"], options["daily_file"],
                                         after=options.get("after"))
         release = directory.name
@@ -172,9 +196,9 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                            retry_limit=1, on_progress=progress,
                            skipped=skipped_papers(root))
             request = state.get("request", {"stage": "auto"})
-            if request.get("scheduled_for") and not state["publication_date"]:
+            if (request.get("scheduled_for") or state["updating"]) and not state["publication_date"]:
                 options["after"] = latest_checkpoint(root, "historical-selection.json")
-                if request["stage"] == "recommend":
+                if state["updating"]:
                     # Recover a frozen feed if the process exited before it produced a Digest.
                     for path in sorted(root.glob("????-??-??/source.json")):
                         directory = path.parent
@@ -210,7 +234,7 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
         except Exception as error:
             LOGGER.exception("Daily run failed")
             message = " ".join([*getattr(error, "__notes__", []), str(error)])
-            state.update(status="failed", error=message)
+            state.update(status="failed", error=message or type(error).__name__)
             if state["stage"] in {"collecting", "historical", "recommend"}:
                 if isinstance(error, HTTPError):
                     state["retryable"] = error.code in {408, 429} or 500 <= error.code < 600
@@ -220,6 +244,8 @@ def execute_job(root, lock, initial, *, daily_file=None, rss_dir=None, openalex_
                     root / state["publication_date"] / "digest.json").is_file():
                 state.update(status="partial", summary={"warnings": ["全量 Digest 已可浏览，元数据尚未补全"]})
         state.update(running=False, finished_at=timestamp())
+        state["last_update"] = _last_update(state)
+        state["updating"] = False
         _save(status_path, state)
     return state
 

@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowRotateRight, Calendar, CirclePlay, Pulse } from '@gravity-ui/icons'
+import { ArrowRight, ArrowRotateRight, Calendar, Pulse } from '@gravity-ui/icons'
 import { Button, Card } from '@heroui/react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -22,7 +22,7 @@ const stages: Record<string, string> = {
   rough_reading: '批量粗读', rough: '批量粗读', reading: '批量粗读', analyze: '批量粗读',
   indexing: '建立检索和论文向量索引', embedding_candidates: '索引候选论文向量', embeddings: '索引论文向量', deep: '精读与核验', knowledge: '精读与知识归纳',
   knowledge_weekly: '周归纳', knowledge_monthly: '月归纳',
-  no_release: '本批次无公告', published: '已归档', report: '生成日报', synthesize: '思想归纳',
+  no_release: '等待新公告', published: '已归档', report: '生成日报', synthesize: '思想归纳',
   finalize: '整理日报与知识库', publish: '发布日报', done: '已归档', complete: '已归档',
 }
 
@@ -56,7 +56,7 @@ export function PipelinePage({ resource }: { resource: Resource<Pipeline> }) {
   const manual = schedule.data?.mode === 'manual'
   return <>
     <PageHeader title="自动化流水线" actions={<Button variant="outline" className="quiet-button" onPress={resource.reload}><ArrowRotateRight aria-hidden="true" />刷新状态</Button>}>
-      查看选题、粗读、精读与归档进度，也可手动补跑已有发布批次。
+      查看任务进度和运行记录。前往 <Link className="text-link" href="/">每日 Digest</Link> 更新论文。
     </PageHeader>
     <div className="operations-grid">
       <Result resource={resource}>{(pipeline) => <Card className="surface operations-card">
@@ -76,24 +76,26 @@ export function PipelinePage({ resource }: { resource: Resource<Pipeline> }) {
         {pipeline.publication_date && pipeline.stage === 'published' && ['completed', 'partial'].includes(pipeline.status) && <Link className="text-link side-link" href={`/archive/${pipeline.publication_date}`}>打开此期日报 <ArrowRight aria-hidden="true" /></Link>}
       </Card>}</Result>
       <Card className="surface operations-card">
-        <div className="side-card-heading"><h2><CirclePlay aria-hidden="true" />手动运行</h2></div>
-        <div className="form-stack">
-          <label className="control"><span><Calendar aria-hidden="true" />（可选）指定发布日</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
-          <p className="muted">采集读取最新公告。后续阶段默认使用最近已采集的批次。{manual && '人工归纳默认处理所有已勾选的精读结果。'}</p>
-          {error && <p className="error-alert" role="alert">{error}</p>}
-          {started && <p className="success" role="status">运行请求已接受。</p>}
-          <div className="form-actions">
-            {!manual && <Button isDisabled={disabled} onPress={() => void start('auto')}>运行全自动流水线</Button>}
-            {([['collect', '采集论文'], ['recommend', '推荐筛选'], ['rough', '按配额粗读'], ['deep', '按配额精读'],
-               ['report', '生成日报'], ['synthesize', '每日归纳'], ['knowledge_weekly', '周归纳'],
-               ['knowledge_monthly', '月归纳']] as const).map(([stage, label]) =>
-              (!manual || !['rough', 'deep'].includes(stage)) && <Button key={stage} variant="outline" isDisabled={disabled}
-                onPress={() => void start(stage)}>{label}</Button>)}
-            <Button variant="outline" isDisabled={disabled || !['partial', 'failed'].includes(resource.data?.status ?? '')}
-              onPress={() => void start('auto', true)}>续跑上次任务</Button>
-            <Link className="button-link" href="/">人工选读 <ArrowRight aria-hidden="true" /></Link>
+        <details className="advanced">
+          <summary>高级选项</summary>
+          <div className="form-stack">
+            <label className="control"><span><Calendar aria-hidden="true" />（可选）指定发布日</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+            <p className="muted">分步补跑时，筛选和日报默认使用最近已采集的批次。{manual && '人工归纳默认处理所有已勾选的精读结果。'}</p>
+            {error && <p className="error-alert" role="alert">{error}</p>}
+            {started && <p className="success" role="status">运行请求已接受。</p>}
+            <div className="form-actions">
+              {!manual && <Button isDisabled={disabled} onPress={() => void start('auto')}>运行全自动流水线</Button>}
+              {([['collect', '仅采集论文'], ['recommend', '仅推荐筛选'], ['rough', '按配额粗读'], ['deep', '按配额精读'],
+                 ['report', '生成日报'], ['synthesize', '每日归纳'], ['knowledge_weekly', '周归纳'],
+                 ['knowledge_monthly', '月归纳']] as const).map(([stage, label]) =>
+                (!manual || !['rough', 'deep'].includes(stage)) && <Button key={stage} variant="outline" isDisabled={disabled}
+                  onPress={() => void start(stage)}>{label}</Button>)}
+              <Button variant="outline" isDisabled={disabled || !['partial', 'failed'].includes(resource.data?.status ?? '')}
+                onPress={() => void start('auto', true)}>续跑上次任务</Button>
+            </div>
+            <p className="muted">阅读和知识归纳可能消耗大模型 Token。周归纳、月归纳不使用指定发布日。</p>
           </div>
-        </div>
+        </details>
       </Card>
     </div>
     {(resource.data?.summary?.usage || !!resource.data?.summary?.warnings?.length) && <Card className="surface operations-card run-summary">

@@ -193,6 +193,12 @@ export interface Schedule {
 }
 
 export interface Pipeline {
+  updating?: boolean
+  last_update?: {
+    status: 'completed' | 'unchanged' | 'partial' | 'failed' | 'pending' | 'running'
+    finished_at?: string
+    detail?: string
+  }
   running: boolean
   status: string
   stage?: string

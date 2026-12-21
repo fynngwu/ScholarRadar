@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from scholarradar.automation import claim_job
+from scholarradar.automation import claim_job, execute_job, pipeline_status
 from scholarradar.pipeline import _save
 from scholarradar.daily import EmptyRelease
 from scholarradar.knowledge import prepare_store
@@ -87,8 +87,10 @@ class SchedulerTests(TestCase):
                 patch("scholarradar.pipeline.collect", side_effect=[{"publication_date": day}, EmptyRelease(day)]), \
                 patch("scholarradar.automation.recommend_day") as recommend:
             self.assertEqual(tick(root, now)["stage"], "no_release")
+            self.assertEqual(pipeline_status(root)["last_update"]["status"], "unchanged")
             now += timedelta(minutes=5)
             self.assertEqual(tick(root, now)["stage"], "no_release")
+            self.assertEqual(pipeline_status(root)["last_update"]["status"], "unchanged")
             self.assertIsNone(tick(root, now + timedelta(minutes=21)))
             recommend.assert_not_called()
 
@@ -128,6 +130,12 @@ class SchedulerTests(TestCase):
             self.assertEqual(result["summary"]["usage"]["sessions"], 0)
             self.assertTrue((root / "2027-04-30/digest.json").exists())
             self.assertIsNone(tick(root, now))
+            self.assertEqual(pipeline_status(root)["last_update"]["status"], "completed")
+            lock, state = claim_job(root, None, request={"stage": "update"})
+            with patch("scholarradar.automation.recommend_day") as recommend:
+                execute_job(root, lock, state)
+                self.assertEqual(pipeline_status(root)["last_update"]["status"], "unchanged")
+                recommend.assert_not_called()
             train.assert_not_called()
             dsf.assert_not_called()
             review.assert_not_called()

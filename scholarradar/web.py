@@ -61,7 +61,7 @@ class KnowledgeProblem(StrictInput):
 
 class PipelineRequest(StrictInput):
     date: CalendarDate | None = None
-    stage: Literal["auto", "collect", "recommend", "rough", "deep", "report", "synthesize", "knowledge_weekly", "knowledge_monthly"] = "auto"
+    stage: Literal["update", "auto", "collect", "recommend", "rough", "deep", "report", "synthesize", "knowledge_weekly", "knowledge_monthly"] = "auto"
     papers: list[PaperRef] = Field(default_factory=list)
     include_ideas: bool | None = None
     resume: bool = False
@@ -299,6 +299,8 @@ def create_app(root=None, frontend=None):
         body = body or PipelineRequest()
         release = body.date.isoformat() if body.date else None
         manual = scheduler.read_schedule(root)["mode"] == "manual"
+        if body.stage == "update" and release:
+            raise HTTPException(422, "立即更新只检查最新公告")
         if not body.resume and manual and (body.stage == "auto" or (body.stage in {"rough", "deep"} and not body.papers)):
             raise HTTPException(422, "请在推荐页选择论文并启动选读")
         if body.papers and body.stage not in {"rough", "deep", "synthesize"}:

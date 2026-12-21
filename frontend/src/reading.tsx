@@ -1,10 +1,10 @@
-import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Calendar, ChevronRight, Compass, Database, FileText, Magnifier, Sparkles } from '@gravity-ui/icons'
+import { Archive, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowRotateRight, BookOpen, Calendar, ChevronRight, Compass, Database, FileText, Magnifier, Sparkles } from '@gravity-ui/icons'
 import { Button, Card } from '@heroui/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { ArchiveDay, Day, Paper, Pipeline, Statistics, Vote } from './api'
+import type { ArchiveDay, Day, Paper, Pipeline, Resource, Statistics, Vote } from './api'
 import { api, messageFor, useResource } from './api'
-import { Empty, formatDate, formatNumber, Link, PageHeader, PaperCard, Result, SectionHeading, Status, Tag } from './components'
+import { Empty, formatDate, formatNumber, formatTime, Link, PageHeader, PaperCard, Result, SectionHeading, Status, Tag } from './components'
 import type { Icon, Votes } from './components'
 import { go } from './navigation'
 
@@ -278,7 +278,12 @@ function Reconstruction({ result }: { result: NonNullable<Paper['deep_result']> 
 const filters = { keyword: '标题、摘要或编号', topic: '主题或分类', author: '作者', institution: '机构', minimum: '最低分', maximum: '最高分' }
 type ReadingAction = 'queue' | 'dequeue' | 'rough' | 'deep' | 'synthesize' | 'skip' | 'restore' | 'save' | 'unsave'
 
-export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; refresh: number; onVotes: (papers: Paper[], vote: Vote) => void }) {
+const updateResults = {
+  completed: '更新完成', unchanged: '暂无新公告', pending: '公告尚未就绪',
+  partial: '部分更新完成', failed: '更新失败', running: '正在检查公告',
+}
+
+export function Recommendations({ pipeline, votes, refresh, onVotes }: { pipeline: Resource<Pipeline>; votes: Votes; refresh: number; onVotes: (papers: Paper[], vote: Vote) => void }) {
   const [params, setParams] = useState(new URLSearchParams())
   const [shelf, setShelf] = useState('')
   const resource = useResource<Digest>(`/digest?${params}&revision=${refresh}`, 120000)
@@ -302,7 +307,33 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
     setParams(next)
   }
   const library = useResource<{ papers: Paper[] }>('/reading', 5000)
-  const pipeline = useResource<Pipeline>('/pipeline', 5000)
+  const submitting = useRef(false)
+  const [starting, setStarting] = useState(false)
+  const [updateError, setUpdateError] = useState('')
+  const job = pipeline.data
+  const updating = starting || (job?.running && job.updating)
+  const last = job?.last_update
+  const problem = updateError || pipeline.error
+  const progress = job?.stage === 'recommend' ? '正在筛选论文' : '正在检查公告'
+
+  useEffect(() => {
+    if (!submitting.current) setStarting(false)
+  }, [job, pipeline.error])
+
+  async function update() {
+    if (submitting.current || starting || job?.running) return
+    submitting.current = true
+    setStarting(true)
+    setUpdateError('')
+    try {
+      await api('/pipeline', { method: 'POST', body: JSON.stringify({ stage: 'update' }) })
+    } catch (cause) {
+      setUpdateError(messageFor(cause))
+    } finally {
+      submitting.current = false
+      pipeline.reload()
+    }
+  }
   const [selected, setSelected] = useState<Record<string, Paper>>({})
   const [includeIdeas, setIncludeIdeas] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -406,10 +437,18 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
   const data = resource.data
   const counts = data?.counts ?? {}
   return <div className="digest stack">
-    <PageHeader title="每日 Digest" actions={<Link className="button-link" href="/pipeline">运行进度 <ArrowRight aria-hidden="true" /></Link>}>
-      {data?.profile === 'llm-serving' ? 'LLM Serving' : data?.profile?.toUpperCase()} · 采集 {counts.all ?? 0} 篇前沿 · 已读 {counts.read ?? 0} · 待读 {counts.queued ?? 0}
-      {data?.replayed && ' · 新版回放，选择具体日期可查看原始推荐'}
-      {data?.preliminary && ' · 初步评分，元数据补全中'}
+    <PageHeader title="每日 Digest" actions={
+      <Button isDisabled={busy || starting || !job || job.running} onPress={() => void update()}>
+        <ArrowRotateRight aria-hidden="true" />{updating ? '更新中…' : '立即更新论文'}
+      </Button>
+    }>
+      <div className="digest-update" role="status">
+        <strong>{problem ? '无法确认更新' : updating ? progress : last ? updateResults[last.status] : '暂无检查记录'}</strong>
+        <span>最新公告 {data?.dates[0] ?? '—'}</span>
+        <span>上次检查 {formatTime(last?.finished_at)}</span>
+      </div>
+      {(problem || (!updating && last?.detail && last.status !== 'unchanged')) &&
+        <div className="update-detail">{problem || last?.detail} · <Link className="text-link" href="/pipeline">查看流水线</Link></div>}
     </PageHeader>
     <div className="digest-nav">
       <select aria-label="公告日期" value={params.get('date') || ''} onChange={e => { setShelf(''); change('date', e.target.value) }}>
@@ -422,6 +461,8 @@ export function Recommendations({ votes, refresh, onVotes }: { votes: Votes; ref
       <button aria-pressed={shelf === 'library'} onClick={() => setShelf('library')}>选读记录</button>
     </div>
     {!shelf && <>
+      {data?.replayed && <p className="muted">新版回放，选择具体日期可查看原始推荐。</p>}
+      {data?.preliminary && <p className="muted">初步评分，元数据补全中。</p>}
       <form className="digest-filters" onSubmit={filter}>
         {Object.entries(filters).map(([field, label]) => <input aria-label={label} placeholder={label} key={field} name={field}
           {...(['minimum', 'maximum'].includes(field) ? { type: 'number', min: 0, max: 100, step: 'any' } : { type: 'search' })} />)}
